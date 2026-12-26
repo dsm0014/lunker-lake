@@ -9,6 +9,8 @@ The scene renders at about 270 lines and is dithered down to the Genesis' actual
 | ![Fighting a largemouth underwater](docs/img/fight.png) | ![A bass jumping](docs/img/jump.png) |
 | ![A bluegill striking](docs/img/strike.png) | ![The catch](docs/img/catch.png) |
 
+**Play it: https://fish.snakepit.studio**
+
 ## Play
 
 ```
