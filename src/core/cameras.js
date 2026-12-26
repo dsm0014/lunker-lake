@@ -13,7 +13,7 @@ export function createCameraRig(camera) {
       const dx = b.x - l.x, dz = b.z - l.z, n = Math.hypot(dx, dz) || 1, px = -dz / n, pz = dx / n;
       side = shoreDist(l.x + px * 14, l.z + pz * 14) >= shoreDist(l.x - px * 14, l.z - pz * 14) ? 1 : -1;
     },
-    title(time) { const a = time * 0.05 + 2.2; wantE.set(-40 + Math.sin(a) * 150, 20 + Math.sin(time * 0.2) * 3, 120 + Math.cos(a) * 95); wantT.set(20, 7, 20); wantFov = 52; },
+    title(time) { const a = time * 0.04 + 0.5; wantE.set(20 + Math.sin(a) * 120, 15 + Math.sin(time * 0.2) * 2, 20 + Math.cos(a) * 95); wantT.set(20 - Math.sin(a) * 60, 13, 20 - Math.cos(a) * 60); wantFov = 52; },
     drive(b) {
       const s = Math.sin(b.heading), c = Math.cos(b.heading), k = clamp(b.speed / 58, 0, 1), d = 27 + 7 * k;
       wantE.set(b.x - s * d, 12.5 - 1.5 * k, b.z - c * d); wantT.set(b.x + s * 24, 2.5, b.z + c * 24); wantFov = 54 + 14 * k;
