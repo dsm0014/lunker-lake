@@ -8,12 +8,77 @@
 <link rel="stylesheet" href="src/ui/style.css">
 <link rel="stylesheet" href="src/core/shell.css">
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+<link rel="modulepreload" href="./src/actors/angler.js">
+<link rel="modulepreload" href="./src/actors/fishModel.js">
+<link rel="modulepreload" href="./src/actors/fishPaint.js">
+<link rel="modulepreload" href="./src/actors/fishSpecs.js">
+<link rel="modulepreload" href="./src/actors/geo.js">
+<link rel="modulepreload" href="./src/actors/line.js">
+<link rel="modulepreload" href="./src/actors/lureModel.js">
+<link rel="modulepreload" href="./src/actors/portrait.js">
+<link rel="modulepreload" href="./src/audio/audio.js">
+<link rel="modulepreload" href="./src/audio/engine.js">
+<link rel="modulepreload" href="./src/audio/fm.js">
+<link rel="modulepreload" href="./src/audio/render.js">
+<link rel="modulepreload" href="./src/audio/sfx.js">
+<link rel="modulepreload" href="./src/audio/songs.js">
+<link rel="modulepreload" href="./src/core/cameras.js">
+<link rel="modulepreload" href="./src/core/input.js">
+<link rel="modulepreload" href="./src/core/retro.js">
+<link rel="modulepreload" href="./src/core/rng.js">
+<link rel="modulepreload" href="./src/core/save.js">
+<link rel="modulepreload" href="./src/core/tournament.js">
+<link rel="modulepreload" href="./src/sim/conditions.js">
+<link rel="modulepreload" href="./src/sim/fight.js">
+<link rel="modulepreload" href="./src/sim/fishAI.js">
+<link rel="modulepreload" href="./src/sim/lake.js">
+<link rel="modulepreload" href="./src/sim/lurePhysics.js">
+<link rel="modulepreload" href="./src/sim/sim.js">
+<link rel="modulepreload" href="./src/sim/species.js">
+<link rel="modulepreload" href="./src/sim/tackle.js">
+<link rel="modulepreload" href="./src/sim/technique.js">
+<link rel="modulepreload" href="./src/ui/art.js">
+<link rel="modulepreload" href="./src/ui/cadence.js">
+<link rel="modulepreload" href="./src/ui/font.js">
+<link rel="modulepreload" href="./src/ui/hud.js">
+<link rel="modulepreload" href="./src/ui/kit.js">
+<link rel="modulepreload" href="./src/ui/map.js">
+<link rel="modulepreload" href="./src/ui/screens.js">
+<link rel="modulepreload" href="./src/ui/tackle.js">
+<link rel="modulepreload" href="./src/ui/ui.js">
+<link rel="modulepreload" href="./src/world/boat.js">
+<link rel="modulepreload" href="./src/world/flora.js">
+<link rel="modulepreload" href="./src/world/fx.js">
+<link rel="modulepreload" href="./src/world/life.js">
+<link rel="modulepreload" href="./src/world/shared.js">
+<link rel="modulepreload" href="./src/world/structures.js">
+<link rel="modulepreload" href="./src/world/terrain.js">
+<link rel="modulepreload" href="./src/world/util.js">
+<link rel="modulepreload" href="./src/world/water.js">
+<link rel="modulepreload" href="./src/world/world.js">
+<link rel="modulepreload" href="./vendor/three.core.min.js">
+<link rel="modulepreload" href="./vendor/three.module.min.js">
 </head>
 <body>
 <canvas id="view" aria-label="Lunker Lake game view"></canvas>
 <div id="ui"></div>
 <div id="touch" hidden></div>
-<div id="boot">LOADING THE BOAT...</div>
-<script type="module" src="src/main.js"></script>
+<div id="boot"><div><div id="bootmsg">LOADING THE BOAT...</div><pre id="booterr"></pre></div></div>
+<script>
+// Startup reporter. A plain script, so it still works when the game's own modules cannot run.
+(function () {
+  var box = document.getElementById('booterr'), t0 = Date.now(), done = false, step = 'downloading files';
+  function say(t) { if (!done && box.textContent.indexOf(t) < 0) box.textContent += t + '\n'; }
+  window.__stage = function (s) { step = s; if (s === 'ready') { done = true; return; } document.getElementById('bootmsg').textContent = s.toUpperCase() + '...'; };
+  addEventListener('error', function (e) {
+    var el = e.target;
+    if (el && el !== window && (el.src || el.href)) return say('COULD NOT LOAD ' + (el.src || el.href));
+    say('ERROR (' + step + '): ' + e.message + '\n' + String(e.filename || '').split('/').pop() + ':' + e.lineno + ':' + e.colno + '\n' + String(e.error && e.error.stack || '').slice(0, 500));
+  }, true);
+  addEventListener('unhandledrejection', function (e) { say('ERROR (' + step + '): ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason)); });
+  setTimeout(function () { say('STILL WORKING AFTER 15 SECONDS\nSTEP: ' + step + '\nBUILD 2\n' + navigator.userAgent); }, 15000);
+})();
+</script>
+<script type="module" src="src/main.js?v=2"></script>
 </body>
 </html>

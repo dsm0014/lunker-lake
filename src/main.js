@@ -18,11 +18,15 @@ import { createLine } from './actors/line.js';
 import { createUI } from './ui/ui.js';
 import { createAudio } from './audio/audio.js';
 
+const stage = (s) => window.__stage?.(s);
+stage('starting up');
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const save = loadSave();
 const input = createInput($('view'), $('touch'));
-const audio = createAudio();
+stage('sound');
+const audio = safeAudio();
+stage('graphics');
 const retro = createRetro($('view'));
 const camera = new THREE.PerspectiveCamera(55, 1, 0.3, 2600);
 const rig = createCameraRig(camera);
@@ -34,6 +38,7 @@ const portraits = {
   fish: (id, len) => memo(`f${id}${Math.round(len / 2)}`, () => fishPortrait(retro.renderer, id, len, 288, 160)),
   lure: (id, color) => memo(`l${id}${color}`, () => lurePortrait(retro.renderer, id, color, 128, 96)),
 };
+stage('menus');
 const ui = createUI($('ui'), { portraits });
 
 let scene, world, sim, cond, angler, line, leader, marker, bobber, lureModel, lureKey = '';
@@ -58,7 +63,7 @@ function buildDay(seed) {
   field = makeField(cond); livewell = []; bestPan = 0; visited.clear(); warned = false; over = false;
   Object.assign(boat, { x: SPAWN.x, z: SPAWN.z, heading: SPAWN.heading, speed: 0, throttle: 0, turn: 0 }); sonar.bottomY.fill(depthAt(SPAWN.x, SPAWN.z));
   world.boat.setState(boat.x, boat.z, boat.heading, 0, 0, 0);
-  equip(active); world.warm?.(retro.renderer, camera);
+  equip(active);
 }
 
 function equip(i) {
@@ -436,11 +441,21 @@ addEventListener('resize', () => { retro.resize(); camera.aspect = retro.aspect;
 for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => audio.unlock());
 addEventListener('visibilitychange', () => { if (document.hidden && (mode === 'tournament' || mode === 'free') && !ui.screen) ui.show('pause', {}); });
 
-buildDay(1995); setSettings(); goTitle(); $('boot').hidden = true;
-let last = performance.now();
+/** Sound is a bonus: if a browser refuses it, fish in silence. */
+function safeAudio() { try { return createAudio(); } catch (e) { console.warn('No audio', e); return { unlock() {}, music() {}, sfx() {}, set() {}, volume() {} }; } }
+let last = 0;
 function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; step(dt); draw(); requestAnimationFrame(loop); }
-// ?dev hands the clock to a test harness: __game.run(seconds) steps the game without drawing.
-if (params.has('dev')) {
-  window.__game = { step, draw, run(s, dt = 1 / 60, each) { for (let t = 0; t < s; t += dt) { each?.(); step(dt); } }, get sim() { return sim; }, get cond() { return cond; }, get state() { return { mode, sub, phase, active, aim, boat: { ...boat }, livewell, cam: camera.position.toArray(), shot: rig.shot, screen: ui.screen }; }, set aim(v) { aim = v; }, boat, input, ui, save, equip, world, renderer: retro.renderer, get scene() { return scene; }, buildDay, startDay, travel, camera };
-  draw();
-} else requestAnimationFrame(loop);
+// Boot in visible steps, giving the screen a chance to repaint between them.
+const paint = () => new Promise((r) => setTimeout(r, 30));
+async function boot() {
+  stage('building the lake'); await paint(); buildDay(1995); setSettings();
+  stage('opening the title'); await paint(); goTitle();
+  stage('drawing the first frame'); await paint(); step(1 / 60); draw();
+  stage('ready'); $('boot').hidden = true; last = performance.now();
+  // ?dev hands the clock to a test harness: __game.run(seconds) steps the game without drawing.
+  if (params.has('dev')) {
+    window.__game = { step, draw, run(s, dt = 1 / 60, each) { for (let t = 0; t < s; t += dt) { each?.(); step(dt); } }, get sim() { return sim; }, get cond() { return cond; }, get state() { return { mode, sub, phase, active, aim, boat: { ...boat }, livewell, cam: camera.position.toArray(), shot: rig.shot, screen: ui.screen }; }, set aim(v) { aim = v; }, boat, input, ui, save, equip, world, renderer: retro.renderer, get scene() { return scene; }, buildDay, startDay, travel, camera };
+    draw();
+  } else requestAnimationFrame(loop);
+}
+boot();
