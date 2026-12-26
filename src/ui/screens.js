@@ -74,7 +74,7 @@ function katch(ctx, data) {
 
 /* ------------------------------------------------------------- trophy log */
 function log(ctx, data) {
-  const best = data.best || {}, got = SPECIES.filter((s) => best[s.id]?.count).length, W = ctx.mode === 'desk' ? 104 : ctx.mode === 'port' ? 76 : 70, maxH = ctx.mode === 'desk' ? 62 : ctx.mode === 'port' ? 47 : 29;
+  const best = data.best || {}, got = SPECIES.filter((s) => best[s.id]?.count).length, W = ctx.mode === 'desk' ? 104 : ctx.mode === 'port' ? 76 : 70, maxH = ctx.mode === 'desk' ? 62 : ctx.mode === 'port' ? (ctx.aw < 220 ? 31 : 47) : 29;
   const cards = SPECIES.map((s) => { const b = best[s.id], ok = b && b.weight > 0; return h('button.tro' + (ok ? '' : '.no'), { type: 'button', label: ok ? `${s.name}, best ${wt(b.weight)}` : `${s.name}, not caught yet`, onclick: () => pick(s) }, h('div.tw', ok ? ctx.pics.fish(s.id, b.len, W, { maxH }) : ctx.pics.fish(s.id, s.typical, W, { sil: '#0a1430', maxH })), text(s.short, { one: true, bold: true, color: ok ? 'brass' : 'dim' }), ok ? text(wt(b.weight), { one: true }) : text('NOT YET', { one: true, color: 'dim' })); });
   const info = h('div.paper.info'); let cur = SPECIES.find((s) => best[s.id]) || SPECIES[0];
   function pick(s) { cur = s; const b = best[s.id]; info.textContent = ''; info.append(h('div.row.sb', text(s.name, { bold: true, color: 'redDk' }), b && stars(rankOf(b, s))), text(b ? `${wt(b.weight)}, ${b.len.toFixed(1)} IN on the ${LURE[b.lure]?.name || 'lure'}. ${b.count || 1} caught.` : s.blurb, { color: 'brown' })); cards.forEach((c, i) => c.classList.toggle('on', SPECIES[i] === s)); }

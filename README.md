@@ -4,6 +4,11 @@ A bass fishing game in three.js, made in the spirit of the 16-bit cartridges of 
 
 The scene renders at about 270 lines and is dithered down to the Genesis' actual 9-bit color cube (512 colors), then scaled up with hard pixels. Turn that off under Options if you want it smooth.
 
+| | |
+|---|---|
+| ![Fighting a largemouth underwater](docs/img/fight.png) | ![A bass jumping](docs/img/jump.png) |
+| ![A bluegill striking](docs/img/strike.png) | ![The catch](docs/img/catch.png) |
+
 ## Play
 
 ```

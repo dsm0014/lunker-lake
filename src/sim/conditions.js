@@ -4,7 +4,7 @@ const SKIES = [
   { id: 'clear', name: 'BLUEBIRD', cloud: 0.1, rain: 0 }, { id: 'partly', name: 'PARTLY CLOUDY', cloud: 0.45, rain: 0 },
   { id: 'overcast', name: 'OVERCAST', cloud: 0.9, rain: 0 }, { id: 'rain', name: 'STEADY RAIN', cloud: 1, rain: 1 },
 ];
-const CLARITY = ['clear', 'stain', 'dark'];
+const CLARITY = ['clear', 'clear', 'clear', 'stain', 'stain', 'dark'];
 /** Mutable conditions object. main.js advances `hour`; everyone else only reads. */
 export function makeConditions(seed = Date.now()) {
   const r = makeRng(seed);

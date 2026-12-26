@@ -21,7 +21,7 @@ export function createUI(root, { portraits = null } = {}) {
     const w = root.clientWidth || innerWidth, H = root.clientHeight || innerHeight, dpr = devicePixelRatio || 1, port = w < H, desk = w >= 900 && H >= 560;
     const want = desk ? (w >= 1800 && H >= 1000 ? 3 : 2) : Math.min(port ? w / 224 : H / 236, 2.4);
     const p = Math.max(dpr >= 1.5 ? 1.5 : 2, Math.round(want * dpr) / dpr);
-    wrap.style.fontSize = `${p * 10}px`; wrap.classList.toggle('port', port && !desk); wrap.classList.toggle('land', !port && !desk); wrap.classList.toggle('desk', desk); wrap.classList.toggle('squat', H / p < 440); wrap.classList.toggle('slim', port && !desk && w / p < 220);
+    wrap.style.fontSize = `${p * 10}px`; wrap.classList.toggle('port', port && !desk); wrap.classList.toggle('land', !port && !desk); wrap.classList.toggle('desk', desk); wrap.classList.toggle('squat', H / p < 440); wrap.classList.toggle('low', !port && !desk && H / p < 215); wrap.classList.toggle('slim', port && !desk && w / p < 220);
     const mode = desk ? 'desk' : port ? 'port' : 'land', aw = Math.floor(w / p), ah = Math.floor(H / p);
     const changed = ctx.mode !== mode || ctx.aw !== aw || ctx.ah !== ah; Object.assign(ctx, { mode, aw, ah, p });
     hud.layout(ctx); if (changed && cur?.def.redraw !== false && cur) mount(cur.id, cur.data, false);
@@ -76,25 +76,31 @@ export function createUI(root, { portraits = null } = {}) {
   addEventListener('keydown', onKey, true);
 
   // ---- arcade words and message plates
-  let banT = 0; const BAN = { good: 'gold', gold: 'gold', strike: 'red', bad: 'steel', red: 'red', warn: 'sky', blue: 'sky', lunker: 'gold', green: 'green', perfect: 'green' };
+  let banT = 0, toastT = 0, vmNow = null; const busy = () => vmNow?.screen === 'fish' && /working|strike|fight/.test(vmNow.phase); const BAN = { good: 'gold', gold: 'gold', strike: 'red', bad: 'steel', red: 'red', warn: 'sky', blue: 'sky', lunker: 'gold', green: 'green', perfect: 'green' };
   function banner(str, kind = 'gold') {
-    fx.querySelector('.banner')?.remove(); clearTimeout(banT); str = String(str).toUpperCase();
-    const w = measure(str, true); let up = 4; while (up > 1 && w * up > ctx.aw * (ctx.mode === 'port' ? 0.92 : 0.6)) up--;
+    str = String(str).toUpperCase();
+    if (vmNow && !vmNow.hidden && !cur && (kind === 'strike' || (/^JUMP/.test(str) && vmNow.fight))) return; // the HUD already shouts these, for exactly as long as they are true
+    fx.querySelector('.banner')?.remove(); clearTimeout(banT);
+    const w = measure(str, true); let up = 4; while (up > 1 && (w + 5) * up > ctx.aw * (ctx.mode === 'port' ? 0.92 : 0.6)) up--;
     if (ctx.mode !== 'desk') up = Math.min(up, 3);
-    let lines = [str]; if (up < 2 && str.includes(' ')) { const k = str.lastIndexOf(' ', str.length * 0.65 | 0); lines = [str.slice(0, k), str.slice(k + 1)]; const m = Math.max(...lines.map((l) => measure(l, true))); up = 3; while (up > 1 && m * up > ctx.aw * 0.92) up--; }
-    const b = h('div.banner.' + kind, { role: 'status', label: str }, h('div.streak'), ...lines.map((l) => art(bigCanvas(l, { ramp: /PERFECT/.test(l) ? 'green' : BAN[kind] || 'gold', up, rim: kind === 'bad' ? null : '#fff3cf', depth: 2 }))));
+    let lines = [str]; if (up < 2 && str.includes(' ')) { const k = str.lastIndexOf(' ', str.length * 0.65 | 0); lines = [str.slice(0, k), str.slice(k + 1)]; const m = Math.max(...lines.map((l) => measure(l, true))); up = 2; while (up > 1 && (m + 5) * up > ctx.aw * 0.92) up--; }
+    const b = h('div.banner.' + kind, { role: 'status', label: str }, h('div.streak'), ...lines.map((l) => art(bigCanvas(l, { ramp: /PERFECT/.test(str) ? 'green' : BAN[kind] || 'gold', up, rim: kind === 'bad' ? null : '#fff3cf', depth: 2 }))));
+    for (const c of b.querySelectorAll('canvas')) c.style.setProperty('--from', Math.max(1, Math.min(1.25, (ctx.aw * 0.92) / c.width)).toFixed(3));
     fx.append(b); banT = setTimeout(() => b.remove(), kind === 'lunker' ? 2200 : 1300);
   }
+  /** One note at a time. Chatter waits its turn: nothing informational appears while a lure or a fish is on. */
   function toast(str, kind = 'info') {
-    const t = h('div.toast.' + kind, text(str, { color: kind === 'good' ? 'greenDk' : kind === 'warn' || kind === 'bad' ? 'redDk' : 'brown', bold: false }));
-    toasts.append(t); while (toasts.children.length > (ctx.mode === 'land' ? 1 : 2)) toasts.firstChild.remove();
-    setTimeout(() => t.remove(), 1800 + String(str).length * 45);
+    if (kind === 'info' && busy()) return; clearTimeout(toastT); toasts.textContent = '';
+    toasts.append(h('div.toast.' + kind, text(str, { color: kind === 'good' ? 'greenDk' : kind === 'warn' || kind === 'bad' ? 'redDk' : 'brown', center: true })));
+    toastT = setTimeout(() => { toasts.textContent = ''; }, 2600);
   }
+  // a stray tap on a menu must reach neither the lake nor the keyboard cursor
+  for (const n of ['pointerdown', 'pointerup', 'mousedown', 'click', 'touchstart', 'wheel']) host.addEventListener(n, (e) => { e.stopPropagation(); if (n === 'mousedown' && !e.target.closest('button')) e.preventDefault(); }, { passive: n !== 'mousedown' });
 
   const ro = new ResizeObserver(resize); ro.observe(root); addEventListener('resize', resize); resize();
   return {
     on(name, fn) { (subs[name] ||= new Set()).add(fn); return () => subs[name].delete(fn); },
-    update(vm) { const on = !cur && vm && !vm.hidden && (vm.mode === 'tournament' || vm.mode === 'free'); hud.update(on ? vm : null); },
+    update(vm) { const on = !cur && vm && !vm.hidden && (vm.mode === 'tournament' || vm.mode === 'free'); const was = busy(); vmNow = on ? vm : null; if (toasts.firstChild && (vm?.hidden || (!was && busy() && toasts.querySelector('.info')))) toasts.textContent = ''; hud.update(vmNow); },
     show, hide, nav, toast, banner,
     get screen() { return cur?.id || null; },
     dispose() { hide(); ro.disconnect(); removeEventListener('resize', resize); removeEventListener('keydown', onKey, true); wrap.remove(); },

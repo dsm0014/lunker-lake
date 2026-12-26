@@ -2,6 +2,7 @@
 <link rel="stylesheet" href="../src/ui/style.css">
 <style>html,body{margin:0;height:100%;overflow:hidden;background:#123}#bg{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated}#ui{position:fixed;inset:0;pointer-events:none}.t{position:fixed;bottom:18px;background:#0005;border:2px dashed #fff6;pointer-events:none}#s{left:12px;width:150px;height:150px}#c{right:12px;width:180px;height:180px}</style></head>
 <body><canvas id="bg" width="160" height="100"></canvas><div id="ui"></div><div class="t" id="s" hidden></div><div class="t" id="c" hidden></div>
+<script type="importmap">{ "imports": { "three": "../vendor/three.module.min.js" } }</script>
 <script type="module">
 // ?s=<screen> opens a screen, ?h=<drive|idle|power|working|hot|strike|fight|jump> shows a HUD state, &touch=1, &portraits=1 (needs actors)
 import { createUI } from '../src/ui/ui.js';
@@ -10,7 +11,9 @@ const q = new URLSearchParams(location.search), g = bg.getContext('2d'), touch =
 const under = ['working', 'hot', 'strike', 'fight'].includes(q.get('h'));
 for (let y = 0; y < 100; y++) { g.fillStyle = under ? `rgb(${30 - y * .15},${110 - y * .6},${130 - y * .5})` : y < 42 ? `rgb(${90 + y * 3},${150 + y * 1.4},${220 - y})` : `rgb(${40 - (y - 42) * .3},${120 - (y - 42) * .8},${160 - (y - 42) * .6})`; g.fillRect(0, y, 160, 1); }
 if (!under) for (let x = 0; x < 160; x += 3) { g.fillStyle = x % 2 ? '#2f6a3c' : '#3c7a40'; const h = 6 + Math.sin(x * .3) * 3 + Math.sin(x * .07) * 4; g.fillRect(x, 42 - h, 3, h); }
-const ui = createUI(document.getElementById('ui'), { portraits: null }); window.ui = ui; window.log = [];
+let portraits = null;
+if (q.has('portraits')) { const [{ WebGLRenderer }, f, l] = await Promise.all([import('three'), import('../src/actors/fishModel.js'), import('../src/actors/lureModel.js')]), r = new WebGLRenderer({ alpha: true }), P = (m, k) => Object.entries(m).find(([n]) => n.toLowerCase().includes('portrait'))?.[1]; portraits = { fish: (id, n) => P(f)(r, id, n, 288, 160), lure: (id, c) => P(l)(r, id, c, 128, 96) }; }
+const ui = createUI(document.getElementById('ui'), { portraits }); window.ui = ui; window.log = [];
 const conditions = { sky: { id: 'partly', name: 'PARTLY CLOUDY' }, wind: 9, windDir: 1, clarity: 'stain', tempF: 71, hour: 6 };
 const lw = [{ species: 'largemouth', weight: 2.44, len: 15.7 }, { species: 'spotted', weight: 1.9, len: 14.7 }, { species: 'smallmouth', weight: 3.1, len: 17.1 }];
 let settings = { retro: true, music: .6, sfx: .8, camShake: true, dayLength: 'normal' }, loadout = DEFAULT_LOADOUT.map(r => ({ ...r })), active = 3;
@@ -27,7 +30,7 @@ if (q.get('s')) show(q.get('s'));
 const H = q.get('h') || 'drive', fish = !['drive'].includes(H), ph = { drive: 'idle', hot: 'working', jump: 'fight' }[H] || H; let t = 0;
 document.getElementById('s').hidden = document.getElementById('c').hidden = !touch || !!q.get('s');
 const vm = () => ({ mode: 'tournament', screen: fish ? 'fish' : 'drive', phase: ph, clock: '7:42 AM', timeLeft01: .81, sky: conditions.sky, clarity: 'stain', wind: 9, tempF: 71, spotName: 'Rocky Point', depth: 14.2, speed: 38, rigs: loadout, activeRig: active, livewell: lw, total: 7.44, limit: 5, castPower: .74,
-  lure: { depth: 8 + Math.sin(t) * 2, bottomDepth: 13.4, lineOut: 62, onBottom: false, snagged: false }, technique: { id: 'hop', label: 'HOP', quality: .82, match: H === 'hot' ? .8 : .5 }, interest: H === 'hot' ? .9 : .46, fishNote: H === 'hot' ? 'HE WANTS IT' : 'FOLLOWING',
+  lure: { depth: 8 + Math.sin(t) * 2, bottomDepth: 13.4, lineOut: 62, onBottom: false, snagged: false }, technique: { id: 'hop', label: 'HOP', quality: .82, match: H === 'hot' ? .8 : .5 }, interest: H === 'hot' ? .9 : .46, fishNote: ph !== 'working' ? '' : H === 'hot' ? 'HE WANTS IT' : 'FOLLOWING',
   fight: ph === 'fight' ? { tension: .56 + Math.sin(t * 2) * .1, zone: [.36, .72], stamina: .66, hook: .8, dir: Math.sin(t * .4) >= 0 ? 1 : -1, distance: 47, running: false, jumping: H === 'jump', species: 'LARGEMOUTH' } : null,
   sonar: { bottomY: Array.from({ length: 60 }, (_, i) => -(13 + 4 * Math.sin(i * .12) + Math.sin(i * .5))), fish: [{ x01: .3, depth: 7, size: 14 }, { x01: .6, depth: 9, size: 22 }, { x01: .75, depth: 5, size: 7 }] }, touch, keys: !touch, hint: { drive: 'SPACE: START FISHING', idle: 'A/D AIM  HOLD SPACE TO CAST  1-6 SWAP RIG  T TACKLE', power: 'RELEASE TO CAST', fight: 'LEAN LEFT', jump: 'BOW! ROD DOWN' }[H] || '' });
 (function loop() { t += 1 / 60; if (!q.has('off')) ui.update(vm()); requestAnimationFrame(loop); })();

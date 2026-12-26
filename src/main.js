@@ -6,7 +6,7 @@ import { loadSave, storeSave } from './core/save.js';
 import { LIMIT, isKeeper, fryBonus, makeField, standings } from './core/tournament.js';
 import { clamp, lerp } from './core/rng.js';
 import { depthAt, groundY, shoreDist, spotAt, SPOTS, SPAWN, STRUCTURES, findDepthNear, towardDeep } from './sim/lake.js';
-import { LURE, TECHNIQUES } from './sim/tackle.js';
+import { LURE, ROD, rodMatch, TECHNIQUES } from './sim/tackle.js';
 import { SPECIES_BY_ID, fmtWeight } from './sim/species.js';
 import { makeConditions, fmtHour, DAY_START, DAY_END } from './sim/conditions.js';
 import { createSim, bestFor } from './sim/sim.js';
@@ -36,7 +36,7 @@ const portraits = {
 };
 const ui = createUI($('ui'), { portraits });
 
-let scene, world, sim, cond, angler, line, leader, bobber, lureModel, lureKey = '';
+let scene, world, sim, cond, angler, line, leader, marker, bobber, lureModel, lureKey = '';
 let mode = 'title', sub = 'drive', phase = 'idle', field = [], livewell = [], bestPan = 0;
 let time = 0, wipe = 0, wipeCb = null, flash = 0, slowmo = 0, viewAbove = false, castPower = 0, castT = 0, aim = 0, active = 0, idleT = 0;
 let hero = null, heroT = 0, pendingCatch = null, note = '', noteT = 0, afterT = 0, twitchHint = 0, lastSpot = '', warned = false, sideSet = false, fightT = 0, over = false;
@@ -52,11 +52,11 @@ function buildDay(seed) {
   world = createWorld({ scene, conditions: cond });
   sim = createSim({ conditions: cond, seed });
   angler = createAngler(); world.boat.deck.add(angler.object);
-  line = createLine(); leader = createLine(); scene.add(line.object, leader.object);
+  line = createLine(); leader = createLine(); marker = makeMarker(); scene.add(line.object, leader.object, marker);
   bobber = createBobber(); bobber.object.visible = false; scene.add(bobber.object);
   lureModel = null; lureKey = ''; hero = null; phase = 'idle'; sub = 'drive';
   field = makeField(cond); livewell = []; bestPan = 0; visited.clear(); warned = false; over = false;
-  Object.assign(boat, { x: SPAWN.x, z: SPAWN.z, heading: SPAWN.heading, speed: 0, throttle: 0, turn: 0 });
+  Object.assign(boat, { x: SPAWN.x, z: SPAWN.z, heading: SPAWN.heading, speed: 0, throttle: 0, turn: 0 }); sonar.bottomY.fill(depthAt(SPAWN.x, SPAWN.z));
   world.boat.setState(boat.x, boat.z, boat.heading, 0, 0, 0);
   equip(active); world.warm?.(retro.renderer, camera);
 }
@@ -143,16 +143,18 @@ ui.on('resume', () => ui.hide());
 ui.on('quit', () => doWipe(goTitle));
 ui.on('headin', () => { ui.hide(); if (mode === 'tournament') endDay(); else doWipe(goTitle); });
 ui.on('done', () => doWipe(goTitle));
-ui.on('fasttravel', ({ spotId }) => {
+const travel = ({ spotId }) => {
   if (mode === 'title' || !canSwap()) return;
   const s = SPOTS.find((q) => q.id === spotId); if (!s) return; ui.hide(); returnTo = null;
   doWipe(() => {
     // park a good cast away from the cover, in enough water to float
     const want = clamp(depthAt(s.x, s.z) + 3, 7, 16), p = findDepthNear(s.x, s.z, want, 1.5, 200), d = towardDeep(p.x, p.z);
     boat.x = p.x + d.x * 14; boat.z = p.z + d.z * 14; boat.speed = 0; boat.heading = Math.atan2(s.x - boat.x, s.z - boat.z); cond.hour += 0.12;
-    sub = 'drive'; phase = 'idle'; rig.drive(boat); rig.cut(); audio.music('cruise');
+    sub = 'drive'; phase = 'idle'; sonar.bottomY.fill(depthAt(boat.x, boat.z)); rig.drive(boat); rig.cut(); audio.music('cruise');
   });
-});
+};
+ui.on('fasttravel', travel);
+ui.on('sfx', ({ name }) => audio.sfx(name === 'thump' ? 'keep' : name));
 ui.on('keep', () => finishCatch(true));
 ui.on('release', () => finishCatch(false));
 
@@ -166,7 +168,7 @@ function showCatch() {
   if (bonus) { cond.hour = Math.max(DAY_START, cond.hour - bonus / 60); bestPan = Math.max(bestPan, f.weight); }
   ui.show('catch', { fish: { species: f.species, len: f.len, weight: f.weight }, isRecord, isKeeper: keeper, canKeep: keeper && (!cull || f.weight > cull.weight), livewell, cull, bonus, lure: save.loadout[active].lure });
   if (bonus) ui.toast(`FISH FRY BONUS  +${bonus} MIN`, 'good');
-  if (isRecord && prev) audio.sfx('fanfare');
+  if (isRecord && prev && f.weight < 5) audio.sfx('fanfare');
   if (sp.family === 'bass' && f.weight >= 6) audio.sfx('crowd');
 }
 function finishCatch(keep) {
@@ -235,10 +237,10 @@ const EV = {
   notice: () => { audio.sfx('notice'); setNote('SOMETHING SEES IT', 1.4); }, follow: () => { audio.sfx('follow'); setNote('FOLLOWING...', 2); },
   refuse: (e) => { audio.sfx('refuse'); setNote(`TURNED OFF: ${(e.reason || '').toUpperCase()}`, 2.2); },
   nibble: () => { audio.sfx('nibble'); navigator.vibrate?.(15); setNote('NIBBLE... WAIT', 0.9); },
-  strike: () => { audio.sfx('strike'); navigator.vibrate?.([40, 30, 60]); rig.kick(0.7); ui.banner('SET THE HOOK!', 'strike'); },
+  strike: () => { audio.sfx('strike'); navigator.vibrate?.([40, 30, 60]); rig.kick(0.7); },
   hooked: (e) => { audio.sfx(e.quality === 'PERFECT' ? 'perfect' : 'hookset'); flash = 0.5; rig.kick(0.6); ui.banner(e.quality === 'PERFECT' ? 'PERFECT HOOKSET!' : 'FISH ON!', 'good'); audio.music('fight'); fightT = 0; },
   missed: (e) => { audio.sfx('lost'); setNote(`MISSED: ${(e.reason || 'TOO LATE').toUpperCase()}`, 2.2); },
-  run: () => { audio.sfx('run'); setNote('HE\'S RUNNING', 1); }, jump: (e) => { audio.sfx('jump'); world.splash(e.fish.x, e.fish.z, 1 + e.fish.weight * 0.12); ui.banner('JUMP! BOW!', 'warn'); },
+  run: () => { audio.sfx('run'); setNote('HE\'S RUNNING', 1); }, jump: (e) => { audio.sfx('jump'); world.splash(e.fish.x, e.fish.z, 1 + e.fish.weight * 0.12); },
   land: (e) => { world.splash(e.fish.x, e.fish.z, 1.2 + e.fish.weight * 0.15); audio.sfx('splash_big'); rig.kick(0.4); },
   landed: (e) => { const f = e.fish, big = f.weight >= 5; audio.sfx(big ? 'lunker' : 'landed'); if (big) ui.banner('LUNKER!', 'lunker'); beginHoist(f); },
   lost: (e) => { audio.sfx(e.reason === 'broke' ? 'line_break' : 'lost'); ui.banner({ broke: 'LINE BROKE!', threw: 'HE THREW IT!', tore: 'TORE FREE!' }[e.reason] || 'GOT AWAY', 'bad'); phase = 'after'; afterT = 1.7; audio.music('fishing'); rig.kick(0.6); },
@@ -297,6 +299,19 @@ function syncFish(dt, focus, under) {
   }
   for (const [f, m] of fishModels) if (!want.has(f)) { scene.remove(m.object); m.dispose(); fishModels.delete(f); }
 }
+/** The landing marker: a pulsing target on the water that slides out as the cast loads up. */
+function makeMarker() {
+  const g = new THREE.Group(), mat = new THREE.MeshBasicMaterial({ color: 0xffe14a, fog: false, depthTest: false, transparent: true, side: THREE.DoubleSide });
+  for (const [a, b] of [[1.7, 2.15], [0.35, 0.8]]) { const m = new THREE.Mesh(new THREE.RingGeometry(a, b, 20), mat); m.rotation.x = -Math.PI / 2; m.renderOrder = 50; g.add(m); }
+  const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.9, 2, 4), mat); arrow.rotation.x = Math.PI; arrow.renderOrder = 51; arrow.name = 'arrow'; g.add(arrow); g.position.y = 0.15; g.userData.mat = mat; return g;
+}
+function syncMarker() {
+  const on = sub === 'fish' && (phase === 'idle' || phase === 'power') && !ui.screen && mode !== 'title'; marker.visible = on; if (!on) return;
+  const r = save.loadout[active], d = ROD[r.rod].maxCast * rodMatch(r.rod, r.lure) * (phase === 'power' ? castPower : 0.6);
+  marker.position.x = tip.x + Math.sin(aim) * d; marker.position.z = tip.z + Math.cos(aim) * d;
+  const wet = shoreDist(marker.position.x, marker.position.z) > 0, s = 0.9 + d / 38; marker.scale.setScalar(s); marker.getObjectByName('arrow').position.y = 2.2 + 0.5 * Math.sin(time * 8);
+  marker.userData.mat.color.setHex(wet ? 0xffe14a : 0xff4a3a); marker.userData.mat.opacity = phase === 'power' ? 1 : 0.75;
+}
 let poseNow = 'drive';
 function syncActors(dt) {
   world.boat.setState(boat.x, boat.z, boat.heading, boat.speed, boat.throttle, boat.turn);
@@ -313,7 +328,7 @@ function syncActors(dt) {
   if (hero) hero.update(dt, { swim: time * 5, speed: 1.4, mouth: 0.6, roll: 0, turn: Math.sin(time * 6) * 0.25 });
   const out = phase === 'cast' && S !== 'idle';
   lureModel.object.visible = out && !(F && F.fish.airborne === undefined); line.object.visible = sub === 'fish' && phase !== 'hoist' && phase !== 'after'; bobber.object.visible = out && !!L.bobber && !F;
-  angler.rodTip(tip); leader.object.visible = false;
+  angler.rodTip(tip); leader.object.visible = false; syncMarker();
   if (out) {
     lureModel.object.rotation.order = 'YXZ'; lureModel.object.position.set(L.x, L.y, L.z); lureModel.object.rotation.set(-L.pitch, L.heading, L.roll);
     lureModel.update(dt, { action: L.action, speed: L.speed, falling: L.vy < -0.4, onSurface: L.onSurface });
@@ -336,7 +351,7 @@ function shoot(dt) {
   else if (F) {
     fightT += dt; F.fish.dist = F.distance;
     if (viewAbove || F.distance < 13) { shot = 'fightBoat'; rig.fightBoat(deckP, F.fish); } else { shot = 'fight'; rig.fight(F.fish, tip); }
-    stiff = F.fish.airborne ? 9 : 5;
+    stiff = F.fish.airborne ? 9 : 7;
   } else if (S === 'flight') { shot = 'flight'; rig.flight(L, tip); stiff = 7; }
   else if (phase === 'after') { shot = rig.shot; stiff = 1.5; }
   else {
@@ -346,7 +361,7 @@ function shoot(dt) {
   }
   const under = shot === 'work' || (shot === 'fight' && !F?.fish.airborne);
   if (shot !== rig.shot) { const was = rig.shot; rig.shot = shot; if (cutOn || shot === 'aim' || shot === 'title' || (under && was !== 'fight') || shot === 'above' || shot === 'fightBoat') rig.cut(); }
-  rig.update(dt, stiff);
+  rig.update(dt, stiff, under ? 16 : undefined);
 }
 
 function hud() {
@@ -355,7 +370,7 @@ function hud() {
   let hint = '';
   const K = touch ? { a: 'RED', b: 'BLUE', d: 'GRAY' } : { a: 'SPACE', b: 'J', d: 'F' };
   if (sub === 'drive') hint = Math.abs(boat.speed) < 14 ? `${K.a}: START FISHING` : '';
-  else if (phase === 'idle') hint = touch ? 'STICK AIMS. HOLD CAST, RELEASE' : 'A/D AIM  HOLD SPACE TO CAST  1-6 SWAP RIG  T TACKLE';
+  else if (phase === 'idle') hint = touch ? 'HOLD CAST, LET GO' : 'A/D: AIM   HOLD SPACE: CAST';
   else if (phase === 'power') hint = 'RELEASE TO CAST';
   else if (S === 'strike') hint = `${K.b}: SET THE HOOK!`;
   else if (F) hint = F.jumping ? 'BOW! ROD DOWN' : F.dir ? `LEAN ${F.dir > 0 ? 'LEFT' : 'RIGHT'}` : F.tension > F.zone[1] ? 'STOP REELING' : 'REEL!';
@@ -409,16 +424,16 @@ function step(dt) {
   const under = camera.position.y < 0, focus = sub === 'fish' && phase === 'cast' ? sim.lure : boat;
   syncFish(g, focus, under || phase === 'cast');
   world.update(dt, { camera, underwater: under, focus, time }); // the lake keeps moving behind menus
-  audio.set('engine', playing && sub === 'drive' && !paused ? 0.12 + 0.88 * clamp(Math.abs(boat.speed) / 58, 0, 1) : 0);
+  audio.set('engine', playing && sub === 'drive' && !paused ? 0.05 + 0.95 * clamp(Math.abs(boat.speed) / 58, 0, 1) : 0);
   audio.set('reel', simIn.reel && playing && !paused && phase === 'cast' ? (simIn.burn ? 1 : 0.55) : 0); audio.set('underwater', under ? 1 : 0);
   audio.set('drag', sim.fight && !paused ? (sim.fight.running ? clamp(sim.fight.tension, 0, 1) : 0) : 0); audio.set('tension', sim.fight ? clamp(sim.fight.tension, 0, 1) : 0);
-  audio.set('wind', cond.wind / 20); audio.set('rain', cond.sky.rain);
+  audio.set('hour', cond.hour); audio.set('wind', cond.wind / 20); audio.set('rain', cond.sky.rain);
   ui.update(hud()); touchLabels(); input.endFrame();
 }
 function draw() { retro.uniforms.wipe.value = wipe; retro.uniforms.flash.value = flash; retro.render(scene, camera); }
 
 addEventListener('resize', () => { retro.resize(); camera.aspect = retro.aspect; });
-for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => audio.unlock(), { once: true });
+for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => audio.unlock());
 addEventListener('visibilitychange', () => { if (document.hidden && (mode === 'tournament' || mode === 'free') && !ui.screen) ui.show('pause', {}); });
 
 buildDay(1995); setSettings(); goTitle(); $('boot').hidden = true;
@@ -426,6 +441,6 @@ let last = performance.now();
 function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; step(dt); draw(); requestAnimationFrame(loop); }
 // ?dev hands the clock to a test harness: __game.run(seconds) steps the game without drawing.
 if (params.has('dev')) {
-  window.__game = { step, draw, run(s, dt = 1 / 60, each) { for (let t = 0; t < s; t += dt) { each?.(); step(dt); } }, get sim() { return sim; }, get cond() { return cond; }, get state() { return { mode, sub, phase, active, aim, boat: { ...boat }, livewell, cam: camera.position.toArray(), shot: rig.shot, screen: ui.screen }; }, set aim(v) { aim = v; }, boat, input, ui, save, equip, world, renderer: retro.renderer, get scene() { return scene; }, buildDay, startDay, camera };
+  window.__game = { step, draw, run(s, dt = 1 / 60, each) { for (let t = 0; t < s; t += dt) { each?.(); step(dt); } }, get sim() { return sim; }, get cond() { return cond; }, get state() { return { mode, sub, phase, active, aim, boat: { ...boat }, livewell, cam: camera.position.toArray(), shot: rig.shot, screen: ui.screen }; }, set aim(v) { aim = v; }, boat, input, ui, save, equip, world, renderer: retro.renderer, get scene() { return scene; }, buildDay, startDay, travel, camera };
   draw();
 } else requestAnimationFrame(loop);
