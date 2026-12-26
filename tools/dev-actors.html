@@ -1,0 +1,72 @@
+<!doctype html><meta charset="utf-8"><title>Actor contact sheets</title>
+<style>body{margin:0;background:#235a58;color:#fff;font:14px monospace}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"/vendor/three.module.min.js"}}</script>
+<canvas id="c"></canvas>
+<script type="module">
+// Renders single frames on demand. In the console: await shot('fish'|'fishClose'|'lures'|..., opts). See tools list at the bottom.
+import * as THREE from 'three';
+import { SPECIES } from '../src/sim/species.js';
+import { LURES, DEFAULT_LOADOUT, RODS } from '../src/sim/tackle.js';
+import { createFish, fishPortrait } from '../src/actors/fishModel.js';
+const c = document.getElementById('c'), r = new THREE.WebGLRenderer({ canvas: c, antialias: true, preserveDrawingBuffer: true });
+const load = (p) => import(p).catch((e) => (console.warn(p, e.message), {}));
+const { createLure, lurePortrait, createBobber } = await load('../src/actors/lureModel.js');
+const { createAngler } = await load('../src/actors/angler.js');
+const { createLine } = await load('../src/actors/line.js');
+function stage(w, h, { bg = 0x2f7470, fog = 0 } = {}) {
+  r.setPixelRatio(1); r.setSize(w, h); const s = new THREE.Scene(); s.background = new THREE.Color(bg); if (fog) s.fog = new THREE.FogExp2(bg, fog);
+  s.add(new THREE.HemisphereLight(0xcfeee6, 0x3c5a46, 1.7)); const d = new THREE.DirectionalLight(0xfff0d0, 2.0); d.position.set(3, 8, 5); s.add(d); return s;
+}
+const ortho = (w, h, k) => { const m = new THREE.OrthographicCamera(-w * k, w * k, h * k, -h * k, 0.1, 100); m.position.set(0, 0, 20); return m; };
+const lens = { largemouth: 20, smallmouth: 18, spotted: 17, whitebass: 14, bluegill: 8, redear: 10, blackcrappie: 12, whitecrappie: 13 };
+const pose = (f, o) => { for (let i = 0; i < 6; i++) f.update(0.5, o); };
+const S = {
+  fish({ mouth = 0, yaw = 0.15, len = 1, ids = SPECIES.map((q) => q.id) } = {}) { // every species, same screen length
+    const W = 1600, H = 1500, s = stage(W, H), rows = Math.ceil(ids.length / 2);
+    ids.forEach((id, i) => { const f = createFish(id, lens[id] * len), k = 11 * 12 / lens[id] / len; f.object.scale.setScalar(k * 1.02); pose(f, { swim: 1, speed: 0.5, mouth }); f.object.rotation.y = -Math.PI / 2 + yaw; f.object.position.set(i % 2 ? 0.55 * 11 * 1.0 : -0.55 * 11, ((rows - 1) / 2 - (i >> 1)) * 5.7, 0); s.add(f.object); });
+    r.render(s, ortho(W, H, 0.0077));
+  },
+  one({ id = 'largemouth', len, mouth = 0, yaw = 0.15, pitch = 0, roll = 0, turn = 0, speed = 0.5, w = 1500, h = 900, k = 0.00042 } = {}) {
+    const s = stage(w, h), L = len || lens[id], f = createFish(id, L); pose(f, { swim: 1, speed, mouth, roll, turn }); f.object.rotation.set(pitch, -Math.PI / 2 + yaw, 0, 'YXZ'); s.add(f.object); r.render(s, ortho(w, h, k * L / 12));
+  },
+  school({ w = 427, h = 240 } = {}) { // game view: 240 lines, fog, 6-14 ft away
+    const s = stage(w, h, { bg: 0x1f5c58, fog: 0.05 }), cam = new THREE.PerspectiveCamera(55, w / h, 0.1, 100); cam.position.set(0, 1.5, 9); cam.lookAt(0, 0, 0);
+    SPECIES.forEach((q, i) => { const f = createFish(q.id, q.len[1] * 0.85); pose(f, { swim: i, speed: 3, turn: 0.3 }); f.object.position.set((i % 4) * 2.9 - 4.3, i < 4 ? 1.1 : -1.2, i % 2 ? 1 : -2); f.object.rotation.y = -Math.PI / 2 + 0.35 * (i % 3 - 1); s.add(f.object); }); r.render(s, cam);
+  },
+  lures({ ids = LURES.map((l) => l.id), colors, action = 0.6, k = 0.00072, cols = 4, yaw = 0.5, pitch = 0.18 } = {}) {
+    const W = 1600, H = 1200, s = stage(W, H), rows = Math.ceil(ids.length / cols), def = ['bone', 'natural', 'green', 'chart', 'craw', 'chart', 'natural', 'natural', 'natural', 'green', 'blackblue', 'craw', 'chart', 'chart', 'natural', 'natural'];
+    ids.forEach((id, i) => { const l = createLure(id, colors ? colors[i % colors.length] : def[LURES.findIndex((q) => q.id === id)]); for (let j = 0; j < 5; j++) l.update(0.07, { action, speed: 2 });
+      l.object.rotation.set(pitch, -Math.PI / 2 + yaw, 0, 'YXZ'); l.object.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(l.object), z = b.getSize(new THREE.Vector3()), cc = b.getCenter(new THREE.Vector3()), g = new THREE.Group(), q = Math.min(0.92 * 2 / cols / z.x, 0.9 * 1.5 / rows / z.y); l.object.position.sub(cc); g.add(l.object); g.scale.setScalar(q); g.position.set((i % cols + 0.5) / cols * 2 - 1, 0.75 - (Math.floor(i / cols) + 0.5) / rows * 1.5, 0); s.add(g); });
+    r.render(s, ortho(W, H, 1 / 1600));
+  },
+  scale({ w = 427, h = 240, yaw = 0.5 } = {}) { // lures at game scale
+    const s = stage(w, h, { bg: 0x1f5c58, fog: 0.05 }), cam = new THREE.PerspectiveCamera(50, w / h, 0.1, 100); cam.position.set(0, 1, 7); cam.lookAt(0, 0, 0);
+    LURES.forEach((q, i) => { const l = createLure(q.id, ['chart', 'craw', 'bone', 'natural', 'blackblue', 'green'][i % 6]); l.update(0.1, { action: 0.5, speed: 2 }); l.object.position.set((i % 4) * 2.2 - 3.3, 1.8 - (i >> 2) * 1.15, 0); l.object.rotation.y = -Math.PI / 2 + yaw; s.add(l.object); }); r.render(s, cam);
+  },
+  angler({ poses = ['idle', 'aim', 'cast', 'work', 'fight', 'hoist', 'drive'], ts = {}, rod, yaw = 0.7, load = {}, w = 1700, h = 900, k = 0.0098, y = 4.2, gap = 4.6, hold = ['largemouth', 23] } = {}) {
+    const s = stage(w, h, { bg: 0x7fb4d0 });
+    poses.forEach((p, i) => { const a = createAngler(); a.setRod(rod || RODS[i % 4].id); a.setPose(p, ts[p]); for (let j = 0; j < 20; j++) a.update(0.1, { rodX: 0, rodY: 0, load: load[p] || 0, reeling: 0 }); a.object.position.set((i - (poses.length - 1) / 2) * gap, 0, 0); a.object.rotation.y = yaw; s.add(a.object);
+      const tip = a.rodTip(new THREE.Vector3()), m = new THREE.Mesh(new THREE.SphereGeometry(0.07), new THREE.MeshBasicMaterial({ color: 0xff00ff })); m.position.copy(tip); s.add(m);
+      if (p === 'hoist') { const f = createFish(hold[0], hold[1]); pose(f, { swim: 0, speed: 0, mouth: 0.6 }); a.holdFish(f); } });
+    const cam = ortho(w, h, k / 2); cam.position.y = y; r.render(s, cam);
+  },
+  line({ w = 427, h = 240 } = {}) {
+    const s = stage(w, h, { bg: 0x1f5c58, fog: 0.03 }), cam = new THREE.PerspectiveCamera(50, w / h, 0.1, 200); cam.position.set(0, 2, 14); cam.lookAt(0, 0, 0);
+    [[0, 0], [0.3, 0], [1, 0], [0, 0.5], [0, 1]].forEach(([slack, tension], i) => { const l = createLine(); l.update(new THREE.Vector3(-7, 5 - i * 1.6, 0), new THREE.Vector3(7, 3.4 - i * 1.8, -1), { slack, tension, color: 0xe8f4d8 }); s.add(l.object); }); r.render(s, cam);
+  },
+  checks() { // portrait must leave renderer state alone; time fish updates; rodTip must match in every pose
+    const out = {}, t0 = performance.now(), rt = new THREE.WebGLRenderTarget(32, 32); r.setRenderTarget(rt); r.setClearColor(0x123456, 0.5); r.autoClear = false; r.toneMapping = THREE.ACESFilmicToneMapping; const vp = r.getViewport(new THREE.Vector4()).toArray().join();
+    fishPortrait(r, 'redear', 9, 120, 60); lurePortrait(r, 'frog', 'chart', 80, 60);
+    out.restored = r.getRenderTarget() === rt && r.getClearColor(new THREE.Color()).getHex() === 0x123456 && r.getClearAlpha() === 0.5 && r.autoClear === false && r.toneMapping === THREE.ACESFilmicToneMapping && r.getViewport(new THREE.Vector4()).toArray().join() === vp; r.setRenderTarget(null); r.autoClear = true; r.toneMapping = THREE.NoToneMapping; out.portraitMs = Math.round(performance.now() - t0);
+    const a = createAngler(), v = new THREE.Vector3(); a.object.position.set(5, 1, -3); a.object.rotation.y = 2; out.tips = {}; for (const p of ['idle', 'aim', 'cast', 'work', 'fight', 'hoist', 'drive']) { a.setPose(p); for (let i = 0; i < 60; i++) a.update(0.016, { rodX: 0.5, rodY: 1, load: 0.8, reeling: 1 }); a.rodTip(v); out.tips[p] = a.object.worldToLocal(v.clone()).toArray().map((n) => +n.toFixed(2)); }
+    const l = LURES.map((q) => createLure(q.id, 'craw')); let q = performance.now(); for (let i = 0; i < 200; i++) l.forEach((k) => k.update(0.016, { action: 1, speed: 3, falling: i % 2 })); out.lureUpdateMsEach = +((performance.now() - q) / 200 / 16).toFixed(3); out.nan = l.some((k) => { let bad = false; k.object.traverse((o) => o.isMesh && o.geometry.attributes.position.array.some(Number.isNaN) && (bad = true)); return bad; });
+    q = performance.now(); for (let i = 0; i < 200; i++) a.update(0.016, { load: 1 }); out.anglerMs = +((performance.now() - q) / 200).toFixed(3); l.forEach((k) => k.dispose()); a.dispose(); console.warn(JSON.stringify(out));
+  },
+  portraits() {
+    document.querySelectorAll('img').forEach((e) => e.remove()); r.setSize(8, 8); const add = (u) => { const i = new Image(); i.src = u; document.body.append(i); };
+    SPECIES.forEach((q) => add(fishPortrait(r, q.id, lens[q.id], 380, 190))); LURES.forEach((q, i) => add(lurePortrait(r, q.id, ['chart', 'bone', 'craw', 'natural', 'blackblue', 'green'][i % 6], 180, 120)));
+  },
+};
+window.shot = async (name, o) => { S[name](o); return r.info.render.triangles; };
+window.THREE = THREE; window.r = r; window.ready = true;
+</script>

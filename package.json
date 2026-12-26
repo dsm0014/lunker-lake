@@ -1,0 +1,11 @@
+{
+  "name": "lunker-lake",
+  "version": "1.0.0",
+  "description": "16-bit-spirited bass fishing in three.js. Pick a lure, work it right, land a lunker.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "test": "node --test \"tests/*.test.mjs\""
+  }
+}

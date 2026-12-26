@@ -1,0 +1,40 @@
+<!doctype html><meta charset="utf-8"><title>Lunker Lake sound test</title>
+<style>body{background:#0b1c2c;color:#ffe9a8;font:16px monospace;margin:16px;max-width:960px}h1{color:#ff8a1f;margin:0 0 4px}h2{font-size:16px;color:#6fd3ff;margin:18px 0 6px}
+button{font:inherit;background:#17405e;color:#fff;border:2px solid #6fd3ff;padding:6px 10px;margin:2px;cursor:pointer}button:hover{background:#ff8a1f}label{display:inline-flex;width:300px;gap:8px;margin:3px 0}label span{width:90px}input{flex:1}</style>
+<h1>SOUND TEST</h1><div id="st">click anything to unlock</div>
+<h2>MUSIC</h2><div id="mu"></div><h2>LAYERS</h2><div id="la"></div><h2>EFFECTS</h2><div id="fx"></div>
+<script type="module">
+import { createAudio } from '../src/audio/audio.js';
+import { Engine, Bank, PARAMS } from '../src/audio/engine.js';
+import { TRACKS, compile } from '../src/audio/songs.js';
+import { SFX } from '../src/audio/sfx.js';
+const A = createAudio(), $ = (id) => document.getElementById(id);
+addEventListener('pointerdown', () => A.unlock(), true);
+const btn = (to, t, fn) => { const b = document.createElement('button'); b.textContent = t; b.onclick = fn; $(to).append(b); };
+for (const t of [...Object.keys(TRACKS), null]) btn('mu', t || 'stop', () => A.music(t));
+btn('mu', 'mute', () => { A.muted = !A.muted; });
+for (const n of Object.keys(SFX)) btn('fx', n, () => A.sfx(n));
+const slider = (n, v, max, fn) => { const l = document.createElement('label'), s = document.createElement('span'), i = document.createElement('input'); s.textContent = n; Object.assign(i, { type: 'range', min: 0, max, step: 0.01 }); i.value = v; i.oninput = () => fn(+i.value); l.append(s, i); $('la').append(l); };
+for (const [n, v] of Object.entries(PARAMS)) slider(n, v, n === 'hour' ? 24 : 1, (x) => A.set(n, x));
+for (const n of ['music', 'sfx']) slider(n + ' vol', 1, 1, (x) => A.volume({ [n]: x }));
+setInterval(() => { $('st').textContent = `context: ${A.state}`; }, 300);
+
+// ---- offline bounce hooks for automated checks ----
+const bank = new Bank();
+async function bounce(sec, setup) {
+  const ctx = new OfflineAudioContext(2, sec * 44100, 44100), e = new Engine(ctx, bank, { p: { ...PARAMS, ambience: 0 } });
+  e.rnd = () => 0.5; setup(e, ctx);
+  const b = await ctx.startRendering(), L = b.getChannelData(0), R = b.getChannelData(1), o = new Float32Array(L.length * 2);
+  for (let i = 0; i < L.length; i++) { o[2 * i] = L[i]; o[2 * i + 1] = R[i]; }
+  let s = ''; const u = new Uint8Array(o.buffer); for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768));
+  return btoa(s); // interleaved stereo f32le @ 44100
+}
+window.dev = {
+  A, tracks: Object.keys(TRACKS), sfx: Object.keys(SFX), compile,
+  track: (name, sec, p = {}, solo = null) => bounce(sec, (e) => { Object.assign(e.p, p); e.wantAt = -99; e.music(name); e.wantAt = -99; e.switchTrack(0); e.apply(0); if (solo) for (const [n, q] of Object.entries(e.player.parts)) if (n !== solo) q.g.disconnect(); e.player.schedule(0, sec); }),
+  fx: (name, sec, opts) => bounce(sec, (e) => { e.apply(0); e.sfx(name, opts, 0.02); }),
+  layer: (p, sec) => bounce(sec, (e, ctx) => { e.apply(0); Object.assign(e.p, p); e.apply(0.0001); }),
+  storm: (sec) => bounce(sec, (e) => { Object.assign(e.p, { tension: 1, engine: 1, rain: 1, wind: 1, drag: 1, reel: 1 }); e.wantAt = -99; e.music('fight'); e.wantAt = -99; e.switchTrack(0); e.apply(0); e.player.schedule(0, sec); let t = 0.1; while (t < sec) for (const n of ['strike', 'splash_big', 'thunder', 'crowd', 'fanfare', 'lunker']) { e.sfx(n, { gain: 1.5 }, t); t += 0.11; } }),
+};
+document.body.dataset.ready = 1;
+</script>

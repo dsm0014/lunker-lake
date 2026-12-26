@@ -1,0 +1,30 @@
+<!doctype html><meta charset="utf-8"><title>world dev</title>
+<style>body{margin:0;background:#111}canvas{display:block;width:100vw;image-rendering:pixelated}</style>
+<script type="importmap">{"imports":{"three":"../vendor/three.module.min.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { createWorld } from '../src/world/world.js';
+import { makeConditions } from '../src/sim/conditions.js';
+import * as lake from '../src/sim/lake.js';
+const W = 480, H = 270, renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true }); renderer.setSize(W, H, false); document.body.append(renderer.domElement);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, W / H, 0.3, 2600), conditions = makeConditions(3);
+Object.assign(conditions, { hour: 6.5, sky: { id: 'partly', cloud: 0.45, rain: 0 }, wind: 5, clarity: 'clear' });
+const t0 = performance.now(), world = createWorld({ scene, conditions }); window.buildMs = performance.now() - t0;
+const SK = { clear: [0.1, 0], partly: [0.45, 0], overcast: [0.9, 0], rain: [1, 1] };
+Object.assign(window, { world, lake, scene, camera, renderer, conditions, THREE });
+/** cfg: hour, sky, wind, clarity, cam:[x,y,z], look:[x,y,z], under, focus, boat:[x,z,h,speed,throttle,turn], run:{seconds, rate}, fov, time, dither */
+let time = 10;
+window.renderOnce = (c) => {
+  if (c.hour) conditions.hour = c.hour; if (c.sky) conditions.sky = { id: c.sky, cloud: SK[c.sky][0], rain: SK[c.sky][1] }; if (c.wind !== undefined) conditions.wind = c.wind; if (c.clarity) conditions.clarity = c.clarity;
+  camera.fov = c.fov ?? 60; camera.updateProjectionMatrix(); camera.position.set(...c.cam); camera.lookAt(...c.look); camera.updateMatrixWorld();
+  const f = { camera, underwater: !!c.under, focus: c.focus ?? { x: c.look[0], z: c.look[2] }, time };
+  world.setHour();
+  if (c.boat) world.boat.setState(...c.boat);
+  if (c.run) { let [x, z, h, s, th] = c.boat; const n = Math.round(c.run.seconds * 30); h -= c.run.rate * c.run.seconds; const pts = []; let X = x, Z = z, a = h + c.run.rate * c.run.seconds; for (let i = 0; i < n; i++) { pts.push([X, Z, a]); X -= Math.sin(a) * s / 30; Z -= Math.cos(a) * s / 30; a -= c.run.rate / 30; } for (let i = n - 1; i >= 0; i--) { time += 1 / 30; f.time = time; world.boat.setState(pts[i][0], pts[i][1], pts[i][2], s, th, 0); world.update(1 / 30, f); } }
+  if (c.splash) { world.splash(...c.splash); time += c.splashAge ?? 0.25; f.time = time; }
+  for (let i = 0; i < 3; i++) world.update(1 / 60, f);
+  const s = performance.now(); renderer.render(scene, camera); renderer.getContext().finish();
+  return { ms: Math.round(performance.now() - s), calls: renderer.info.render.calls, tris: renderer.info.render.triangles };
+};
+window.ready = true;
+</script>

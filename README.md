@@ -1,0 +1,45 @@
+# Lunker Lake
+
+A bass fishing game in three.js, made in the spirit of the 16-bit cartridges of 1995. One Alabama reservoir, eight species, sixteen lures, and a fish that will follow your bait to the boat and then turn around because you got lazy.
+
+The scene renders at about 270 lines and is dithered down to the Genesis' actual 9-bit color cube (512 colors), then scaled up with hard pixels. Turn that off under Options if you want it smooth.
+
+## Play
+
+```
+npm start        # http://localhost:5173, no install step, no dependencies
+npm test         # simulation tests
+```
+
+It is plain ES modules with three.js vendored, so any static host works, including GitHub Pages.
+
+**Tournament**: 6 AM to 3 PM, best five bass over 12 inches, against a field of seven locals. Panfish do not count toward your bag, but frying-size ones buy back time on the clock.
+**Free fishing**: no clock, no limit.
+
+## Controls
+
+| | Keyboard | Touch | Gamepad |
+|---|---|---|---|
+| Drive | WASD / arrows | stick | left stick, RT |
+| Start fishing | Space | FISH | A |
+| Aim, trolling motor | A/D, W/S | stick | stick |
+| Cast | hold Space, release | hold CAST, release | hold A |
+| Reel / burn | Space / Shift | REEL / BURN | A or RT / RB |
+| Twitch, set the hook | J or X | TWITCH / SET! | X |
+| Rod up, drop, sweep | W, S, A/D | stick | stick |
+| Reel in, back to driving | F | IN / DRIVE | B |
+| Swap rig | 1 to 6, Q/E | tap a rig | Back |
+| Tackle box, map, pause | T, M, P | on-screen buttons | Y, L1, Start |
+| Above / below water view | V | | |
+
+## Catching fish
+
+1. **Pick for the water.** Cover, depth, light and clarity all matter. The map and Hank's briefing tell you what lives where.
+2. **Work it right.** Every lure has its own cadence. The HUD names what you are doing and shows how much that lure likes it.
+3. **Read the refusal.** When a fish turns off it tells you why: too fast, wrong color, wrong size, line shy.
+4. **Set the hook** when it eats, not when it nibbles.
+5. **Lean against the run**, keep tension in the sweet zone, and bow the rod when it jumps. Crappie have paper mouths.
+
+## Code
+
+`docs/ARCHITECTURE.md` has the module map. The simulation in `src/sim` is pure JavaScript with no rendering, so it runs and tests under Node.
