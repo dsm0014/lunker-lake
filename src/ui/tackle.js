@@ -5,7 +5,7 @@ import { mk } from './font.js';
 import { cadence, CADENCE } from './cadence.js';
 
 const CATS = { TOPWATER: '#a83430', REACTION: '#b06a1c', BOTTOM: '#6b4426', FINESSE: '#6a4296', PANFISH: '#2c7a40', 'LIVE BAIT': '#24689c' };
-const ORDER = { wide: ['REACTION', 'BOTTOM', 'TOPWATER', 'FINESSE', 'PANFISH', 'LIVE BAIT'], four: ['TOPWATER', 'FINESSE', 'REACTION', 'BOTTOM', 'PANFISH', 'LIVE BAIT'] };
+const ORDER = { wide: ['REACTION', 'LIVE BAIT', 'TOPWATER', 'BOTTOM', 'FINESSE', 'PANFISH'], four: ['TOPWATER', 'FINESSE', 'PANFISH', 'REACTION', 'BOTTOM', 'LIVE BAIT'] };
 const castFt = (rod, lure) => Math.round(ROD[rod].maxCast * rodMatch(rod, lure));
 const bestRod = (lure, cur) => (rodMatch(cur, lure) >= 0.95 ? cur : [...RODS].sort((a, b) => castFt(b.id, lure) - castFt(a.id, lure))[0].id);
 
@@ -19,7 +19,7 @@ export function tackle(ctx, data, keep) {
   const paintSlot = (i) => { const r = S.slots[i], e = slotEls[i], k = r.lure + r.color; if (e.k !== k) { e.k = k; e.textContent = ''; e.append(h('b.no', text(String(i + 1), { one: true, color: 'dim', bold: true })), ctx.pics.lure(r.lure, r.color)); } e.classList.toggle('on', i === S.active); e.setAttribute('aria-pressed', i === S.active); e.setAttribute('aria-label', `Rod ${i + 1}: ${LURE[r.lure].name}, ${COLOR[r.color].name}`); };
 
   // ---- the tray
-  const order = ORDER[four ? 'four' : 'wide'], sorted = [...LURES].sort((a, b) => order.indexOf(a.cat) - order.indexOf(b.cat)), cells = {}, cols = four ? 4 : 8;
+  const order = ORDER[four ? 'four' : 'wide'], sorted = [...LURES].sort((a, b) => order.indexOf(a.cat) - order.indexOf(b.cat)), cells = {}, cols = four ? 4 : 10;
   const tray = h('div.tray', { role: 'group', 'aria-label': 'Lures', style: { gridTemplateColumns: `repeat(${cols}, 1fr)` } }, sorted.map((l, i) => {
     const first = i === 0 || sorted[i - 1].cat !== l.cat || i % cols === 0, lastOf = !sorted[i + 1] || sorted[i + 1].cat !== l.cat || i % cols === cols - 1;
     const c = (cells[l.id] = h('button.cell', { type: 'button', label: `${l.name}, ${l.cat}`, onclick: () => { const r = cur(); r.lure = l.id; r.rod = bestRod(l.id, r.rod); commit(); refresh(); } }));
@@ -79,4 +79,4 @@ export function tackle(ctx, data, keep) {
   refresh();
   return { el, state: S, first: () => slotEls[S.active], back: () => ctx.emit('close'), tick: (f) => { if (ctx.reduced && f) return; for (const c of tapes) if (c.isConnected) c.draw(((f * 80) / 140) % 16); } };
 }
-function defaultColor(id) { return { popper: 'bone', walker: 'bone', frog: 'green', spinner: 'chart', squarebill: 'craw', deepcrank: 'chart', lipless: 'craw', jerkbait: 'natural', swimbait: 'natural', worm: 'green', jig: 'blackblue', dropshot: 'green', tube: 'chart', beetle: 'chart', cricket: 'natural', minnow: 'natural' }[id] || 'natural'; }
+function defaultColor(id) { return { popper: 'bone', walker: 'bone', frog: 'green', spinner: 'chart', squarebill: 'craw', deepcrank: 'chart', lipless: 'craw', jerkbait: 'natural', swimbait: 'natural', worm: 'green', jig: 'blackblue', dropshot: 'green', tube: 'chart', beetle: 'chart', cricket: 'natural', minnow: 'natural', toad: 'green', bucktail: 'chart', urchin: 'green', cutbait: 'natural' }[id] || 'natural'; }

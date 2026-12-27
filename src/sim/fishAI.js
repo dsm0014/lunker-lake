@@ -7,7 +7,7 @@ import { turnTo, wrapPi } from './lurePhysics.js';
 
 const LURE_IDX = Object.fromEntries(LURES.map((l, i) => [l.id, i]));
 const SCHOOL = { spotted: 5, whitebass: 8, bluegill: 6, blackcrappie: 5, whitecrappie: 5, walleye: 4, yellowperch: 7, rockbass: 4, channelcat: 3 };
-const BULK = { swimbait: 1.5, worm: 0.6, frog: 1.05, spinner: 0.9, lipless: 1 };
+const BULK = { swimbait: 1.5, bucktail: 0.95, cutbait: 0.9, worm: 0.6, frog: 1.05, spinner: 0.9, lipless: 1 };
 const BUSY = { notice: 1, follow: 1, inspect: 1, strike: 1 };
 export const MIN_DEPTH = 1.3;
 const HEAVY = { pads: 1, timber: 1, laydown: 1, grass: 1, brush: 0.9, dock: 0.7, stump: 0.6 };
@@ -96,20 +96,20 @@ export function createFishAI(fish, ctx) {
   function appeal(f, useDepth) {
     const { cond, L, spec, rig } = ctx, sp = f.sp, light = cond.light, li = LURE_IDX[spec.id];
     const app = sp.lures[spec.id] || 0, gape = f.len * Math.sqrt(sp.mouth), ratio = (spec.size * (BULK[spec.id] || 1)) / gape;
-    const sizeF = (1 - smoothstep(0.55, 0.9, ratio)) * lerp(0.45, 1, smoothstep(0.03, 0.11, ratio)) * (spec.id === 'swimbait' ? 1 + 0.5 * f.big : 1);
+    const sizeF = (1 - smoothstep(0.55, 0.9, ratio)) * lerp(0.45, 1, smoothstep(0.03, 0.11, ratio)) * (spec.id === 'swimbait' || spec.chase ? 1 + 0.5 * f.big : 1);
     const fall = spec.kind === 'bottom' && L.vy < -1 && !ctx.input.burn && !(ctx.input.reel > 0.3) ? 0.55 : 0; // a worm drifting down on slack looks alive all by itself
     const m = Math.max(ctx.tech.avg, fall), techF = 0.2 + 0.88 * Math.pow(m, 1.15);
     let colorF = COLOR[rig.color][cond.clarity]; colorF *= colorF;
     if (rig.color === 'blackblue') colorF *= 1.08 - 0.12 * light; else if (rig.color === 'natural' || rig.color === 'bone') colorF *= 0.95 + 0.1 * light;
     const stealth = Math.pow(ctx.rod.stealth, cond.clarity === 'clear' ? 0.8 + 1.4 * light : cond.clarity === 'stain' ? 0.5 : 0.1);
     let lightF = 1, covF = 1;
-    if (spec.kind === 'topwater') { lightF = 1.18 - 0.87 * smoothstep(0.25, 0.95, light) - 0.12 * smoothstep(8, 16, cond.wind); if (spec.id === 'frog') lightF = Math.max(lightF, 0.88); }
+    if (spec.kind === 'topwater') { lightF = 1.18 - 0.87 * smoothstep(0.25, 0.95, light) - 0.12 * smoothstep(8, 16, cond.wind); if (spec.weedless) lightF = Math.max(lightF, 0.88); }
     else if (spec.id === 'spinner') lightF = 0.92 + 0.2 * smoothstep(2, 11, cond.wind) - (cond.clarity === 'clear' ? 0.1 : 0);
     else if (spec.id === 'jerkbait') lightF = cond.clarity === 'dark' ? 0.8 : 1.06;
     else if (sp.light < 0.4 && spec.kind !== 'bottom') lightF = 1.05 - 0.12 * light;
     const c = L.inCover, home = f.home.type;
-    if (c) covF = 1.12; if (home === 'pads') covF = spec.id === 'frog' ? 1.35 : spec.snag > 0.2 && spec.kind !== 'topwater' ? 0.7 : 1.08;
-    else if (home === 'grass' && spec.id === 'lipless') covF = 1.2; else if (spec.id === 'frog') covF = home === 'grass' ? 1.1 : 0.62;
+    if (c) covF = 1.12; if (home === 'pads') covF = spec.weedless ? 1.35 : spec.snag > 0.2 && spec.kind !== 'topwater' ? 0.7 : 1.08;
+    else if (home === 'grass' && (spec.id === 'lipless' || spec.chase)) covF = 1.2; else if (spec.weedless) covF = home === 'grass' ? 1.1 : 0.62;
     else if (home === 'rock' && (spec.id === 'jig' || spec.id === 'deepcrank' || spec.id === 'jerkbait')) covF = 1.12;
     else if (spec.id === 'swimbait') covF = 1.1; else if (spec.id === 'worm' && f.home.h) covF = 1.18;
     let depthF = 1;
@@ -286,7 +286,8 @@ export function createFishAI(fish, ctx) {
         if (f.mood === 'inspect' && f.mouthT <= 0 && rng() < dt * (panfish ? 1.1 : 0.35) * f.interest) { f.mouthT = 0.22; f.roll = (rng() - 0.5) * 0.9; } // flare / nip
         const need = 0.24 + 0.16 * wary, hot = Math.max(0, f.interest - need);
         const reach = f.d < (panfish ? 4 : 9);
-        const haz = (0.95 * Math.pow(hot, 1.9) * S.trig + 0.105) * ctx.pity * (f.mood === 'inspect' ? 1 : 0.55) * (0.65 + 0.4 * f.sp.aggression);
+        const run = !ctx.spec.chase || panfish ? 1 : ctx.input.burn ? 2.4 : L.speed < 2.2 ? 0.35 : 1; // it is getting away; parked, it is just hair
+        const haz = (0.95 * Math.pow(hot, 1.9) * S.trig * run + 0.105 * run) * ctx.pity * (f.mood === 'inspect' ? 1 : 0.55) * (0.65 + 0.4 * f.sp.aggression);
         if (reach && L.life > 0.7 && !ctx.striker && rng() < dt * haz) { set(f, 'strike'); ctx.striker = f; f.nib = -1; break; }
         f.patience -= dt * (f.interest < need + 0.08 ? 1.6 : 0.6);
         if (f.patience <= 0 || (f.moodT > 1.6 && f.interest < 0.14)) refuse(f, f.why);

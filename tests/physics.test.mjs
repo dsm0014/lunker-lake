@@ -45,7 +45,7 @@ test('cast: flies an arc, distance follows power and rod match, stops at the ban
 });
 
 test('topwater stays on top and a twitch travels 0.5 to 2 ft', () => {
-  for (const id of ['popper', 'walker', 'frog']) {
+  for (const id of ['popper', 'walker', 'frog', 'toad']) {
     const s = land(rigUp(id)); work(s, 1); const x = s.lure.x, z = s.lure.z, h = s.lure.heading; let yaw = 0;
     work(s, 1, (i, t) => { i.twitch = t === 0; }, (q) => { assert.ok(q.lure.y > -0.4 && q.lure.y <= 0); yaw = Math.max(yaw, Math.abs(q.lure.heading - h)); });
     const d = Math.hypot(s.lure.x - x, s.lure.z - z); assert.ok(d > 0.5 && d < 2, `${id} ${d}`); if (id === 'walker') assert.ok(yaw > 0.4, 'walks side to side');
@@ -103,7 +103,7 @@ test('motion is continuous: no teleporting or spinning at 60 fps', () => {
 });
 
 // ---- technique reader ----
-const READ = [['slow', 'spinner'], ['fast', 'lipless'], ['stopgo', 'squarebill'], ['twitch', 'jerkbait'], ['walk', 'walker'], ['pop', 'popper'], ['hop', 'jig'], ['drag', 'worm'], ['dead', 'cricket'], ['jig', 'tube'], ['jig', 'dropshot'], ['rip', 'lipless'], ['walk', 'frog'], ['pop', 'frog'], ['slow', 'beetle'], ['hop', 'worm'], ['dead', 'minnow'], ['stopgo', 'deepcrank']];
+const READ = [['slow', 'spinner'], ['fast', 'lipless'], ['stopgo', 'squarebill'], ['twitch', 'jerkbait'], ['walk', 'walker'], ['pop', 'popper'], ['hop', 'jig'], ['drag', 'worm'], ['dead', 'cricket'], ['jig', 'tube'], ['jig', 'dropshot'], ['rip', 'lipless'], ['walk', 'frog'], ['pop', 'frog'], ['slow', 'beetle'], ['hop', 'worm'], ['dead', 'minnow'], ['stopgo', 'deepcrank'], ['slow', 'toad'], ['fast', 'bucktail'], ['drag', 'urchin'], ['dead', 'cutbait']];
 test('every technique is recognised, scored well and does not flicker', () => {
   const seen = new Set();
   for (const [id, lure] of READ) {

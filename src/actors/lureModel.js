@@ -1,4 +1,4 @@
-// All sixteen baits. Modelled in inches (nose at +z), then scaled to feet times displayScale so they read on a 240-line screen.
+// All twenty baits. Modelled in inches (nose at +z), then scaled to feet times displayScale so they read on a 240-line screen.
 import * as THREE from 'three';
 import { LURE, COLOR } from '../sim/tackle.js';
 import { makeRng } from '../core/rng.js';
@@ -6,7 +6,7 @@ import { Geo, curve, tube, merge, xf, sweep, sweepIndex, canvas, canvasTexture, 
 import { portrait } from './portrait.js';
 
 /** How much bigger than life each bait is drawn. Tiny panfish baits get the most help. */
-export const DISPLAY_SCALE = { popper: 2, walker: 1.8, frog: 1.9, spinner: 1.8, squarebill: 2.1, deepcrank: 1.9, lipless: 2, jerkbait: 1.8, swimbait: 1.5, worm: 1.7, jig: 1.8, dropshot: 2, tube: 2.8, beetle: 2.8, cricket: 3.2, minnow: 2.3 };
+export const DISPLAY_SCALE = { popper: 2, walker: 1.8, frog: 1.9, spinner: 1.8, squarebill: 2.1, deepcrank: 1.9, lipless: 2, jerkbait: 1.8, swimbait: 1.5, worm: 1.7, jig: 1.8, dropshot: 2, tube: 2.8, beetle: 2.8, cricket: 3.2, minnow: 2.3, toad: 1.8, bucktail: 1.4, urchin: 2.2, cutbait: 1.9 };
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI;
 const phong = (o) => new THREE.MeshPhongMaterial({ flatShading: true, side: THREE.DoubleSide, shininess: 60, specular: 0x666666, ...o });
@@ -118,6 +118,38 @@ const BUILD = {
     const legs = [-1, 1].map((s) => { const f = new Flex(8, 5, (q) => (q < 0.7 ? 0.2 - q * 0.13 : [0.12 + (q - 0.7) * 0.9, 0.05]), soft(), (q) => (Math.floor(q * 9) % 3 === 1 ? c[1] : q > 0.72 ? mix(c[0], c[2], 0.6) : mix(c[0], c[2], 0.2))); b.root.add(f.mesh); f.side = s; return f; });
     return { b, tick(t, d) { const k = d.action, kick = Math.max(0, Math.sin(t * 8)) * k; b.root.rotation.set(-0.06 + Math.sin(t * 8) * 0.08 * k, Math.sin(t * 4) * 0.45 * k, Math.sin(t * 4 + 1) * 0.12 * k);
       for (const f of legs) { const open = 1 - kick; f.pose((q, o) => o.set(f.side * (0.3 + Math.sin(q * PI) * (0.3 + 0.75 * open) + q * (0.15 + 0.5 * open)), -0.12 - q * 0.1 + Math.sin(t * 5 + q * 3) * 0.04, -0.85 - q * (1.3 + 0.8 * kick) + Math.sin(q * PI * 1.5) * 0.35 * open)); } } };
+  },
+  toad(c) { // flat soft-plastic toad: no hollow body, two boot feet that churn on a steady reel
+    const b = base([0, 0.05, 1.5]), rows = [[1.45, 0.06, -0.06, 0.12], [1.2, 0.18, -0.14, 0.36], [0.6, 0.28, -0.22, 0.5], [-0.2, 0.28, -0.26, 0.5], [-0.8, 0.2, -0.2, 0.36], [-1.1, 0.08, -0.1, 0.16]];
+    b.add(bodyGeo(rows, { yMax: 0.3, p: 2.3, sides: 7 }), skin(c, ({ x, X, Y, r }) => { for (let i = 0; i < 40; i++) dot(x, X, Y, 0.1 + r() * 0.85, 0.05 + r() * 0.85, 2 + r() * 4, rgba(i % 3 ? mix(c[1], '#000000', 0.5) : c[2], 0.8)); }, { scales: false, belly: c[2] }));
+    for (const s of [-1, 1]) { b.add(new THREE.SphereGeometry(0.12, 7, 5), plain(c[2], 0.4), [s * 0.28, 0.24, 0.95]); b.add(new THREE.SphereGeometry(0.06, 6, 4), black, [s * 0.36, 0.28, 0.99]); b.add(tube([[s * 0.4, -0.08, 0.6], [s * 0.72, -0.16, 0.5], [s * 0.86, -0.2, 0.8]], (i) => [0.1, 0.08, 0.05][i], 5), plain(c[0], 0.3)); }
+    b.add(hookGeo(1.3, 0.62, 0.045), steel(), [0, 0.02, 0.9]); b.add(tube([[0, 0.05, 1.5], [0, 0.03, 1.36], [0, 0.03, 1.2]], (i) => [0.05, 0.1, 0.12][i], 7), plain('#4a4f58', 0.3));
+    const legs = [-1, 1].map((s) => { const f = new Flex(10, 6, (q) => (q < 0.66 ? 0.14 - q * 0.07 : [0.06, 0.1 + 0.3 * Math.sin(((q - 0.66) / 0.34) * PI * 0.8)]), soft(), (q) => (q > 0.66 ? mix(c[1], c[2], 0.25) : mix(c[0], c[1], 0.3))); f.side = s; b.root.add(f.mesh); return f; });
+    return { b, tick(t, d) { const k = 0.15 + d.action * 0.85, w = t * (7 + d.speed * 4); b.root.rotation.set(-0.05, Math.sin(w * 0.5) * 0.06 * k, Math.sin(w) * 0.12 * k);
+      for (const f of legs) f.pose((q, o) => { const u = Math.max(0, q - 0.6) / 0.4; o.set(f.side * (0.26 + q * 0.42), -0.04 + Math.sin(w + f.side * 1.57 - q * 2.5) * 0.3 * q * k + u * u * 0.45, -0.85 - q * 1.9 + u * u * 0.35); }); } };
+  },
+  bucktail(c) { // muskie inline: two big round blades on a wire shaft, then a foot of hair
+    const b = base([0, 0, 3.4]), m = steel(); b.add(tube([[0, 0, 3.3], [0, 0, 1.4], [0, 0, -0.5]], 0.04, 5), m); b.add(ringGeo(0.11, 0.04), m, [0, 0, 3.26]);
+    b.add(tube([[0, 0, 1.55], [0, 0, 1.4], [0, 0, 0.9], [0, 0, 0.55]], (i) => [0.08, 0.2, 0.24, 0.16][i], 8), plain(c[1], 0.35, { specular: 0xaaaaaa })); for (const [z, r, k] of [[1.75, 0.15, '#e3281e'], [2.02, 0.11, c[2]], [2.75, 0.11, '#e3281e']]) b.add(new THREE.SphereGeometry(r, 7, 5), plain(k, 0.4), [0, 0, z]);
+    const hair = new Strands(64, { len: 3.9, spread: 0.24, w: 0.15, seg: 5, colors: [c[0], c[0], c[1], c[2]], origin: [0, 0, 0.7], r0: 0.17 }), flash = new Strands(14, { len: 4.3, spread: 0.3, w: 0.08, seg: 5, colors: ['#ffffff', '#ffe37a'], origin: [0, 0, 0.65], r0: 0.12 }); b.root.add(hair.mesh, flash.mesh);
+    const hk = trebles(b, [[0, -0.5], [0, -2.1]], 1), blades = [[2.88, 1, gold()], [2.42, -1, gold()]].map(([z, dir, mat]) => { const q = new THREE.Group(), pv = new THREE.Group(), k = new THREE.Mesh(bladeGeo(1.45, 0.62, 0.2), mat); k.position.y = 0.06; pv.add(k); q.add(pv); q.position.z = z; b.root.add(q); return { q, pv, dir, spin: dir > 0 ? 0.5 : 3.6 }; });
+    return { b, tick(t, d, dt) { const v = d.falling ? 4 : 2 + d.speed * 6; for (const s of blades) { s.spin += dt * v * s.dir; s.q.rotation.z = s.spin; s.pv.rotation.x = 0.35 + Math.min(0.5, d.speed * 0.13) + (d.falling ? 0.3 : 0); }
+      const open = d.falling ? 0.6 : 0.4 - Math.min(0.32, d.speed * 0.06); hair.pose(t, open, 0.35); flash.pose(t * 1.2, open, 0.5); b.root.rotation.set(0, Math.sin(t * 11) * 0.04, Math.sin(t * 13) * 0.05); swingHooks(hk, t, d.action * 0.6); } };
+  },
+  urchin(c) { // rubber ball full of soft spines. It does nothing, beautifully.
+    const b = base([0, 0.3, 0.62]), g = new THREE.Group(); b.root.add(g); g.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.46, 1), plain(mix(c[0], c[1], 0.5), 0.3)));
+    const N = 84, rnd = makeRng(41), sets = [0, 1, 2].map(() => []); for (let i = 0; i < N; i++) { const y = 1 - (2 * (i + 0.5)) / N, r = Math.sqrt(1 - y * y), a = i * 2.39996, d = V(Math.cos(a) * r, y, Math.sin(a) * r), L = 0.98 + rnd() * 0.26; sets[i % 3].push(tube([d.clone().multiplyScalar(0.38), d.clone().multiplyScalar(0.72), d.clone().multiplyScalar(L)], (k) => [0.075, 0.05, 0.016][k], 4)); }
+    const sp = sets.map((l, i) => { const q = new THREE.Mesh(merge(l), plain([c[0], c[1], c[2]][i], 0.34, { specular: 0x999999 })); g.add(q); return q; });
+    b.add(hookGeo(0.75, 0.7, 0.045), steel(), [0, 0.28, 0.45]); b.add(tube([[0, 0.2, 0.3], [0, 0.3, 0.62]], 0.035, 4), steel()); b.add(ringGeo(0.08, 0.028), steel(), [0, 0.3, 0.6]);
+    let roll = 0; return { b, tick(t, d, dt) { roll = Math.sin(t * 0.9) * 0.15 + (roll + dt * Math.min(3, d.speed) * 0.5) * 0.9; g.rotation.x = roll; const k = 0.05 + d.action * 0.12; sp.forEach((q, i) => { q.rotation.set(Math.sin(t * 5 + i * 2.1) * k, Math.sin(t * 4.1 + i * 2.1) * k, Math.sin(t * 6.3 + i * 2.1) * k); q.scale.setScalar(1 + Math.sin(t * 2.6 + i * 2.1) * 0.035); }); } };
+  },
+  cutbait(c) { // a steak of baitfish on a circle hook under a sliding sinker
+    const b = base([0, 0.35, 2.15]), g = new THREE.Group(); b.root.add(g); const coat = skin([mix(c[0], '#dfe8ec', 0.4), mix(c[1], '#3c5a64', 0.35), '#ffffff']), flesh = plain('#e8705e', 0.4), pale = plain('#f7b3a2', 0.45), bone = plain('#fff4e0', 0.5);
+    g.add(new THREE.Mesh(bodyGeo([[0.85, 0.74, -0.7, 0.36], [0.3, 0.76, -0.72, 0.38], [-0.4, 0.66, -0.6, 0.33], [-0.95, 0.5, -0.46, 0.25]], { yMax: 0.76, noseCap: false, rings: 6 }), coat));
+    for (const [z, w, h] of [[0.86, 0.36, 0.72], [-0.96, 0.25, 0.48]]) { const s = Math.sign(z); for (const [k, mat, o] of [[0.99, flesh, 0], [0.7, pale, 0.03], [0.2, bone, 0.06]]) { const q = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 6).scale(w * k, h * k, 0.05), mat); q.position.z = z + s * o; g.add(q); } }
+    const fin = new Geo(); fin.quad(fin.v(0, 0.7, 0.3), fin.v(0, 1.12, -0.1), fin.v(0, 1.0, -0.5), fin.v(0, 0.6, -0.45)); g.add(new THREE.Mesh(fin.build(), plain(mix(c[1], '#3c5a64', 0.4), 0.35)));
+    const hook = new THREE.Mesh(hookGeo(0.7, 0.85, 0.05), steel()); hook.position.set(0, 0.35, 0.75); g.add(hook); b.add(tube([[0, 0.35, 0.8], [0, 0.38, 1.5], [0, 0.35, 2.15]], 0.02, 4), plain('#f2ffe0', 0.6)); b.add(new THREE.SphereGeometry(0.27, 8, 6).scale(1, 1, 1.35), plain('#8d97a5', 0.35, { specular: 0xffffff }), [0, 0.37, 1.72]); b.add(new THREE.SphereGeometry(0.08, 6, 5), plain('#e3281e', 0.4), [0, 0.38, 1.3]);
+    return { b, tick(t, d) { const k = 0.25 + d.action; g.rotation.set(Math.sin(t * 2.2) * 0.07 * k, Math.sin(t * 1.7) * 0.12 * k, Math.sin(t * 2.9) * 0.08 * k); } };
   },
   spinner(c) {
     const b = base([0, 0.02, 1.32]), m = steel(), g = new THREE.Group(); b.root.add(g);
@@ -246,7 +278,8 @@ const shots = new Map();
 export function lurePortrait(renderer, lureId, colorId, w, h, opts = {}) {
   const key = [lureId, colorId, w, h, JSON.stringify(opts)].join('|'); if (shots.has(key)) return shots.get(key);
   const l = createLure(lureId, colorId), { yaw = 0.42, pitch = 0.16 } = opts; for (let i = 0; i < 6; i++) l.update(0.061, { action: 0.25, speed: 1.2 });
-  if (lureId === 'frog') l.object.rotation.set(0.35, -PI / 2 + 0.7, 0, 'YXZ'); else l.object.rotation.y = -PI / 2 + yaw;
-  const url = portrait(renderer, l.object, w, h, { pitch: lureId === 'frog' ? 0.45 : pitch, ...opts }); l.dispose();
+  const flat = lureId === 'frog' || lureId === 'toad'; // frogs want to be seen from above
+  if (flat) l.object.rotation.set(0.35, -PI / 2 + 0.7, 0, 'YXZ'); else l.object.rotation.y = -PI / 2 + yaw;
+  const url = portrait(renderer, l.object, w, h, { pitch: flat ? 0.45 : pitch, ...opts }); l.dispose();
   shots.set(key, url); if (shots.size > 160) shots.delete(shots.keys().next().value); return url;
 }

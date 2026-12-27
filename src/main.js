@@ -231,7 +231,7 @@ function sonarFish() {
 /* -------------------------------------------------------------- fishing */
 const EV = {
   splash: (e) => { world.splash(e.x, e.z, e.size); audio.sfx(e.size > 0.8 ? 'splash_big' : 'splash_small'); },
-  surface: (e) => { world.ripple(e.x, e.z, e.kind === 'pop' ? 1.2 : 0.7); audio.sfx(e.kind === 'pop' ? 'pop' : e.kind === 'walk' ? 'walk' : 'splash_small', { gain: e.kind === 'plop' ? 0.6 : 1 }); },
+  surface: (e) => { world.ripple(e.x, e.z, e.kind === 'pop' ? 1.2 : 0.7); audio.sfx(e.kind === 'pop' ? 'pop' : e.kind === 'walk' || e.kind === 'buzz' ? 'walk' : 'splash_small', { gain: e.kind === 'plop' ? 0.6 : e.kind === 'buzz' ? 0.45 : 1 }); },
   bottom: () => audio.sfx('bottom', { gain: 0.7 }), tick: () => { audio.sfx('tick'); setNote('BUMPED COVER', 0.8); },
   snag: () => { audio.sfx('snag'); setNote('SNAGGED! TWITCH IT FREE', 2.5); }, unsnag: () => { audio.sfx('tick'); setNote('FREE!'); },
   twitch: () => { audio.sfx(save.loadout[active].lure === 'lipless' ? 'rattle' : 'twitch', { gain: 0.6 }); },

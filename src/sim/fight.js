@@ -10,7 +10,7 @@ const LAND_AT = 7, TIPY = 7;
 export function startFight(f, quality, ctx) {
   const rod = ctx.rod, sp = f.sp, base = quality === 'PERFECT' ? 1 : quality === 'GOOD' ? 0.85 : 0.6;
   f.mood = 'hooked'; f.interest = 1;
-  const heavyHook = ctx.spec.id === 'frog' || ctx.spec.kind === 'bottom' && sp.family !== 'panfish' ? 1 : 0;
+  const heavyHook = ctx.spec.weedless || ctx.spec.kind === 'bottom' && sp.family !== 'panfish' ? 1 : 0;
   return {
     fish: f, tension: 0.35, slack: 0, stamina: 1, hook: clamp(base * (heavyHook ? 0.72 + 0.33 * rod.power : 1), 0.3, 1), distance: Math.hypot(f.x - ctx.L.tipX, f.z - ctx.L.tipZ), dir: ctx.rng() < 0.5 ? -1 : 1,
     running: true, jumping: false, zone: [0.32, sp.soft ? 0.66 : 0.84],

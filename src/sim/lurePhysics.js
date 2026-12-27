@@ -161,6 +161,7 @@ export function stepLure(L, dt, input, ctx) {
     const g = groundY(L.x, L.z), off = sp.id === 'dropshot' ? 1 : 0.12, floor = g + off;
     const up = clamp((TIP_H - L.y) / Math.max(8, hd), 0, 1); // line angle lifts everything near the boat
     let tv = 0, rate = 7, dig = false;
+    if (sp.buzz && spd > 1.8 && (L.buzzT = (L.buzzT || 0) + dt) > 0.32) { L.buzzT = 0; emit('surface', 'buzz'); }
     if (kind === 'topwater') { tv = clamp((-0.03 - L.y) * 8, -2, 3); rate = 14; }
     else if (kind === 'diver') {
       const run = sp.dive * clamp(spd / 3.3, 0, 1.12) * clamp(hd / 34, 0.12, 1) * (1 - 0.25 * L.rodY);
@@ -192,7 +193,7 @@ export function stepLure(L, dt, input, ctx) {
     // ---- attitude ----
     const tot = Math.hypot(vx, vz); L.phase += dt * (6 + tot * 4.5);
     let a, tp;
-    if (kind === 'topwater') { a = clamp(tot / 4, 0, 0.8); tp = clamp(tot * 0.03, 0, 0.2); }
+    if (kind === 'topwater') { a = clamp(tot / (sp.buzz ? 2.6 : 4), 0, sp.buzz ? 1 : 0.8); tp = clamp(tot * 0.03, 0, 0.2); }
     else if (kind === 'diver') { a = clamp(spd / 3.2, 0, 1); tp = spd > 0.5 ? -0.42 : sp.sink === 0 ? -0.03 : 0.18; if (dig) { a = 1; L.nod += (rng() - 0.5) * dt * 9; } }
     else if (kind === 'bottom') { a = clamp(spd / 6 + (vy < -0.5 ? 0.45 : 0.06), 0, 0.8); tp = L.onBottom ? 0.22 : clamp(vy * 0.18, -0.7, 0.6); }
     else { a = clamp(spd / 3.2 + (vy < -0.6 ? 0.4 : 0), 0, 1); tp = clamp(vy * 0.16, -0.75, 0.4); }

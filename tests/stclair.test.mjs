@@ -62,12 +62,26 @@ const PLAYS = [
   ['jig on the reef: smallmouth, walleye', 'belle', 'rock', { lure: 'jig', color: 'green', rod: bc }, 'drag', 'fast', {}, is('smallmouth', 'walleye'), 0.33],
   ['jig in the river: walleye', 'southchannel', 'rock', { lure: 'jig', color: 'chart', rod: bc }, 'hop', 'fast', {}, is('walleye'), 0.33],
   ['tube in the weeds: perch', 'flats', 'grass', { lure: 'tube', color: 'chart', rod: ul }, 'jig', 'fast', {}, is('yellowperch'), 0.33],
+  ['toad over the pads: pike', 'mitchells', 'pads', { lure: 'toad', color: 'blackblue', rod: hv }, 'slow', 'mash', { hour: 6.4 }, is('northernpike'), 0.33],
+  ['bucktail over the weeds: pike, muskie', 'anchor', 'grass', { lure: 'bucktail', color: 'chart', rod: hv }, 'fast', 'nothing', {}, is('northernpike', 'muskellunge'), 0.33],
+  ['cut bait in the mud: catfish', 'thames', 'timber', { lure: 'cutbait', color: 'natural', rod: bc }, 'dead', 'fast', {}, is('channelcat'), 0.33],
+  ['cut bait in the river: sturgeon', 'southchannel', 'rock', { lure: 'cutbait', color: 'natural', rod: hv }, 'dead', 'fast', {}, is('sturgeon'), 0.1],
+  ['urchin on the reef: smallmouth, rock bass', 'belle', 'rock', { lure: 'urchin', color: 'green', rod: bc }, 'drag', 'fast', { clarity: 'clear' }, is('smallmouth', 'rockbass', 'walleye'), 0.33],
   ['beetle by the wall: panfish', 'mileroads', 'dock', { lure: 'beetle', color: 'chart', rod: ul }, 'slow', 'mash', {}, is('yellowperch', 'rockbass'), 0.33],
 ];
 for (const p of PLAYS) test(`bites: ${p[0]}`, (t) => {
   const run = (h) => { let bites = 0, casts = 0; for (const seed of [11, 12, 13]) { const r = fishBot({ seed, spot: p[1], type: p[2], rig: p[3], hands: HANDS[h], cond: p[6], casts: 14, count: p[7] }); bites += r.bites; casts += r.casts; for (const id in r.species) got[id] = (got[id] || 0) + r.species[id]; } return bites / casts; }, got = {};
   const good = run(p[4]), mix = JSON.stringify(got), bad = run(p[5]); t.diagnostic(`good ${good.toFixed(2)} bad ${bad.toFixed(2)} ${mix}`);
   assert.ok(good >= p[8], `got ${good}`); assert.ok(good >= 5 * bad, `good ${good} vs bad ${bad}`);
+});
+test('bucktail: the muskie lure, and still not an easy one', (t) => {
+  let bites = 0, casts = 0; for (const seed of [21, 22, 23, 24]) { const r = fishBot({ seed, spot: 'shipping', type: 'rock', rig: { lure: 'bucktail', color: 'chart', rod: hv }, hands: HANDS.fast, casts: 14, count: is('muskellunge') }); bites += r.bites; casts += r.casts; }
+  t.diagnostic(`${bites} in ${casts} casts`); assert.ok(bites >= 3 && bites / casts < 0.4, `${bites} in ${casts}`);
+});
+test('the toad gurgles while you reel and shuts up when you stop', () => {
+  const sim = createSim({ conditions: conditions(), seed: 3 }), rig = { lure: 'toad', color: 'green', rod: bc, leader: 4 }, i = input(), a = aim(makeRng(3), 'mitchells', 'pads', rig); sim.setBoat(a.x, a.z); sim.cast({ ...a, rig }); while (sim.state === 'flight') sim.update(1 / 30, i);
+  const buzz = (reel) => { sim.takeEvents(); i.reel = reel; for (let k = 0; k < 60; k++) sim.update(1 / 30, i); return sim.takeEvents().filter((e) => e.type === 'surface' && e.kind === 'buzz').length; };
+  assert.ok(buzz(1) >= 4); buzz(0); assert.equal(buzz(0), 0);
 });
 test('muskie: a rare bite that you can still go looking for', (t) => {
   let bites = 0, casts = 0; for (const seed of [21, 22, 23, 24]) { const r = fishBot({ seed, spot: 'shipping', type: 'rock', rig: { lure: 'swimbait', color: 'natural', rod: hv }, hands: HANDS.slow, casts: 14, count: is('muskellunge') }); bites += r.bites; casts += r.casts; }
