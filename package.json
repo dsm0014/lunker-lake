@@ -1,6 +1,6 @@
 {
   "name": "lunker-lake",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "16-bit-spirited bass fishing in three.js. Pick a lure, work it right, land a lunker.",
   "type": "module",
   "private": true,
