@@ -57,3 +57,7 @@ It is plain ES modules with three.js vendored, so any static host works, includi
 ## Code
 
 `docs/ARCHITECTURE.md` has the module map. The simulation in `src/sim` is pure JavaScript with no rendering, so it runs and tests under Node.
+
+## License
+
+[MIT](LICENSE). The vendored three.js keeps its own MIT license in `vendor/THREE-LICENSE`.
