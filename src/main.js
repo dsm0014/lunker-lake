@@ -3,11 +3,11 @@ import { createRetro } from './core/retro.js';
 import { createInput } from './core/input.js';
 import { createCameraRig } from './core/cameras.js';
 import { loadSave, storeSave } from './core/save.js';
-import { LIMIT, isKeeper, fryBonus, makeField, standings } from './core/tournament.js';
+import { LIMIT, isKeeper, whyNot, fryBonus, makeField, standings } from './core/tournament.js';
 import { clamp, lerp } from './core/rng.js';
-import { depthAt, groundY, shoreDist, spotAt, SPOTS, SPAWN, STRUCTURES, findDepthNear, towardDeep } from './sim/lake.js';
+import { LAKE, setLake, depthAt, groundY, shoreDist, spotAt, SPOTS, SPAWN, STRUCTURES, findDepthNear, towardDeep } from './sim/lake.js';
 import { LURE, ROD, rodMatch, TECHNIQUES } from './sim/tackle.js';
-import { SPECIES_BY_ID, fmtWeight } from './sim/species.js';
+import { SPECIES_BY_ID, isLunker } from './sim/species.js';
 import { makeConditions, fmtHour, DAY_START, DAY_END } from './sim/conditions.js';
 import { createSim, bestFor } from './sim/sim.js';
 import { createWorld } from './world/world.js';
@@ -50,7 +50,8 @@ const visited = new Set(), fishModels = new Map();
 const tip = new THREE.Vector3(), tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), deckP = new THREE.Vector3();
 const sonar = { bottomY: new Array(48).fill(0), t: 0 }, simIn = { reel: 0, burn: false, rodX: 0, rodY: 0, twitch: false, set: false };
 
-function buildDay(seed) {
+function buildDay(seed, lakeId = LAKE.id) {
+  setLake(lakeId); // first: the weather, the world, the fish and the field all read the current lake
   if (world) { scene.traverse((o) => { o.geometry?.dispose?.(); }); fishModels.clear(); }
   scene = new THREE.Scene();
   cond = makeConditions(seed);
@@ -86,25 +87,19 @@ function setSettings() {
 function hankTips() {
   const good = SPOTS.map((s) => ({ s, b: bestFor(s.id, cond)?.[0] })).filter((o) => o.b);
   const pick = (id) => good.find((o) => o.s.id === id);
-  const early = [pick('lilypad'), pick('hump'), pick('timber')].filter(Boolean);
+  const early = LAKE.picks.map(pick).filter(Boolean);
   return early.map(({ s, b }) => `${s.name}: ${LURE[b.lure].name}, ${TECHNIQUES[b.technique].toLowerCase()}. ${b.why || ''}`.trim());
 }
-const HANK = [
-  'Mornin\'. Coffee\'s on the dock and the fish are on the bank.',
-  'Five best bass wins it. Panfish worth frying buy you extra time.',
-  'Don\'t marry one lure. If they follow and quit, change what you\'re doing.',
-  'Folks throw where the fish were. You throw where they are.',
-];
 
 /* ---------------------------------------------------------------- flow */
 function goTitle() {
   mode = 'title'; cond.hour = 6.7; world.setHour?.(); ui.show('title', { best: save.best, titles: save.titles }); audio.music('title');
   phase = 'idle'; sub = 'drive'; rig.title(time); rig.cut();
 }
-function startDay(m) {
+function startDay(m, lakeId) {
   doWipe(() => {
-    mode = m; buildDay((Date.now() ^ (Math.random() * 1e9)) >>> 0); cond.hour = DAY_START; world.setHour?.();
-    ui.show('briefing', { conditions: cond, tips: hankTips(), host: HANK[Math.floor(Math.random() * HANK.length)], mode: m });
+    mode = m; buildDay((Date.now() ^ (Math.random() * 1e9)) >>> 0, lakeId); cond.hour = DAY_START; world.setHour?.();
+    ui.show('briefing', { conditions: cond, tips: hankTips(), host: LAKE.hank[Math.floor(Math.random() * LAKE.hank.length)], mode: m, lake: LAKE });
     rig.drive(boat); rig.cut();
   });
 }
@@ -136,10 +131,11 @@ ui.on('open', ({ screen }) => {
 ui.on('close', () => {
   audio.sfx('ui_back'); const back = returnTo; returnTo = null;
   if (mode === 'title') ui.show('title', { best: save.best, titles: save.titles });
-  else if (back === 'briefing') ui.show('briefing', { conditions: cond, tips: hankTips(), host: HANK[1], mode });
+  else if (back === 'briefing') ui.show('briefing', { conditions: cond, tips: hankTips(), host: LAKE.hank[1], mode, lake: LAKE });
   else if (back === 'pause') ui.show('pause', {}); else ui.hide();
 });
-ui.on('start', ({ mode: m }) => { audio.unlock(); audio.sfx('start'); startDay(m); if (!save.seenHowto) { save.seenHowto = true; storeSave(save); } });
+ui.on('start', ({ mode: m, lake }) => { audio.unlock(); audio.sfx('start'); startDay(m, lake); save.lake = lake; save.seenHowto = true; storeSave(save); });
+ui.on('water', ({ mode: m }) => { audio.unlock(); audio.sfx('ui_ok'); returnTo = null; ui.show('water', { mode: m, lake: save.lake }); });
 ui.on('launch', launch);
 ui.on('loadout', ({ loadout, active: a }) => { save.loadout = loadout.map((r) => ({ ...r })); storeSave(save); if (Number.isInteger(a)) active = a; if (canSwap()) equip(active); audio.sfx('ui_equip'); });
 ui.on('rig', ({ index }) => { if (canSwap()) { equip(index); audio.sfx('ui_equip'); } else setNote('REEL IN TO SWAP'); });
@@ -171,10 +167,10 @@ function showCatch() {
   storeSave(save);
   const bonus = mode === 'tournament' ? fryBonus(f) : 0;
   if (bonus) { cond.hour = Math.max(DAY_START, cond.hour - bonus / 60); bestPan = Math.max(bestPan, f.weight); }
-  ui.show('catch', { fish: { species: f.species, len: f.len, weight: f.weight }, isRecord, isKeeper: keeper, canKeep: keeper && (!cull || f.weight > cull.weight), livewell, cull, bonus, lure: save.loadout[active].lure });
+  ui.show('catch', { fish: { species: f.species, len: f.len, weight: f.weight }, isRecord, isKeeper: keeper, canKeep: keeper && (!cull || f.weight > cull.weight), livewell, cull, bonus, why: keeper ? '' : mode === 'free' ? 'Free fishing. No livewell, no limit.' : whyNot(f), lure: save.loadout[active].lure });
   if (bonus) ui.toast(`FISH FRY BONUS  +${bonus} MIN`, 'good');
-  if (isRecord && prev && f.weight < 5) audio.sfx('fanfare');
-  if (sp.family === 'bass' && f.weight >= 6) audio.sfx('crowd');
+  if (isRecord && prev && !isLunker(f)) audio.sfx('fanfare');
+  if (sp.family === 'bass' ? f.weight >= 6 : isLunker(f)) audio.sfx('crowd');
 }
 function finishCatch(keep) {
   if (!pendingCatch) return ui.hide();
@@ -245,9 +241,9 @@ const EV = {
   strike: () => { audio.sfx('strike'); navigator.vibrate?.([40, 30, 60]); rig.kick(0.7); },
   hooked: (e) => { audio.sfx(e.quality === 'PERFECT' ? 'perfect' : 'hookset'); flash = 0.5; rig.kick(0.6); ui.banner(e.quality === 'PERFECT' ? 'PERFECT HOOKSET!' : 'FISH ON!', 'good'); audio.music('fight'); fightT = 0; },
   missed: (e) => { audio.sfx('lost'); setNote(`MISSED: ${(e.reason || 'TOO LATE').toUpperCase()}`, 2.2); },
-  run: () => { audio.sfx('run'); setNote('HE\'S RUNNING', 1); }, jump: (e) => { audio.sfx('jump'); world.splash(e.fish.x, e.fish.z, 1 + e.fish.weight * 0.12); },
-  land: (e) => { world.splash(e.fish.x, e.fish.z, 1.2 + e.fish.weight * 0.15); audio.sfx('splash_big'); rig.kick(0.4); },
-  landed: (e) => { const f = e.fish, big = f.weight >= 5; audio.sfx(big ? 'lunker' : 'landed'); if (big) ui.banner('LUNKER!', 'lunker'); beginHoist(f); },
+  run: () => { audio.sfx('run'); setNote('HE\'S RUNNING', 1); }, jump: (e) => { audio.sfx('jump'); world.splash(e.fish.x, e.fish.z, 1 + Math.min(12, e.fish.weight) * 0.12); },
+  land: (e) => { world.splash(e.fish.x, e.fish.z, 1.2 + Math.min(12, e.fish.weight) * 0.15); audio.sfx('splash_big'); rig.kick(0.4); },
+  landed: (e) => { const f = e.fish, big = isLunker(f); audio.sfx(big ? 'lunker' : 'landed'); if (big) ui.banner('LUNKER!', 'lunker'); beginHoist(f); },
   lost: (e) => { audio.sfx(e.reason === 'broke' ? 'line_break' : 'lost'); ui.banner({ broke: 'LINE BROKE!', threw: 'HE THREW IT!', tore: 'TORE FREE!' }[e.reason] || 'GOT AWAY', 'bad'); phase = 'after'; afterT = 1.7; audio.music('fishing'); rig.kick(0.6); },
   retrieved: () => { phase = 'idle'; audio.sfx('splash_small', { gain: 0.4 }); },
 };
@@ -448,7 +444,7 @@ function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now;
 // Boot in visible steps, giving the screen a chance to repaint between them.
 const paint = () => new Promise((r) => setTimeout(r, 30));
 async function boot() {
-  stage('building the lake'); await paint(); buildDay(1995); setSettings();
+  stage('building the lake'); await paint(); buildDay(1995, params.get('lake') || save.lake); setSettings();
   stage('opening the title'); await paint(); goTitle();
   stage('drawing the first frame'); await paint(); step(1 / 60); draw();
   stage('ready'); $('boot').hidden = true; last = performance.now();

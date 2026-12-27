@@ -1,16 +1,16 @@
 import { makeRng, clamp, smoothstep } from '../core/rng.js';
+import { LAKE } from './lake.js';
 export const DAY_START = 6, DAY_END = 15; // 6 AM to 3 PM
 const SKIES = [
   { id: 'clear', name: 'BLUEBIRD', cloud: 0.1, rain: 0 }, { id: 'partly', name: 'PARTLY CLOUDY', cloud: 0.45, rain: 0 },
   { id: 'overcast', name: 'OVERCAST', cloud: 0.9, rain: 0 }, { id: 'rain', name: 'STEADY RAIN', cloud: 1, rain: 1 },
 ];
-const CLARITY = ['clear', 'clear', 'clear', 'stain', 'stain', 'dark'];
 /** Mutable conditions object. main.js advances `hour`; everyone else only reads. */
 export function makeConditions(seed = Date.now()) {
   const r = makeRng(seed);
-  const sky = r.pick(SKIES), wind = Math.round(r.range(0, 16));
+  const W = LAKE.weather, sky = r.pick(SKIES), wind = Math.round(r.range(...W.wind));
   return {
-    seed, sky, wind, windDir: r() * 6.283, tempF: Math.round(r.range(58, 84)), clarity: r.pick(CLARITY),
+    seed, sky, wind, windDir: r() * 6.283, tempF: Math.round(r.range(...W.temp)), clarity: r.pick(W.clarity),
     hour: DAY_START,
     get sunUp() { return smoothstep(5.6, 8.5, this.hour) * (1 - smoothstep(17, 19.5, this.hour)); },
     /** 0 dark .. 1 bright midday sun */

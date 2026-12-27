@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { createWorld } from '../src/world/world.js';
 import { makeConditions } from '../src/sim/conditions.js';
 import * as lake from '../src/sim/lake.js';
+lake.setLake(new URLSearchParams(location.search).get('lake')); // ?lake=stclair
 const W = 480, H = 270, renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true }); renderer.setSize(W, H, false); document.body.append(renderer.domElement);
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, W / H, 0.3, 2600), conditions = makeConditions(3);
 Object.assign(conditions, { hour: 6.5, sky: { id: 'partly', cloud: 0.45, rain: 0 }, wind: 5, clarity: 'clear' });

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LAKE_BOUNDS, SPAWN, SPOTS, STRUCTURES, depthAt, groundY, isWater, findDepthNear } from '../src/sim/lake.js';
+import { LAKE, LAKE_BOUNDS, SPAWN, SPOTS, STRUCTURES, depthAt, groundY, isWater, findDepthNear } from '../src/sim/lake.js';
 import { LURES, TECHNIQUES } from '../src/sim/tackle.js';
 import { SPECIES } from '../src/sim/species.js';
 import { createSim, bestFor } from '../src/sim/sim.js';
@@ -126,7 +126,7 @@ test('bestFor suggests lures whose technique they are built for', () => {
 });
 
 test('population is deterministic, sized right and lives in the water', () => {
-  const a = createSim({ conditions: conditions(), seed: 9 }).fish, b = createSim({ conditions: conditions(), seed: 9 }).fish; assert.equal(a.length, SPECIES.reduce((n, s) => n + s.count, 0));
+  const a = createSim({ conditions: conditions(), seed: 9 }).fish, b = createSim({ conditions: conditions(), seed: 9 }).fish; assert.equal(a.length, Object.values(LAKE.fish).reduce((n, c) => n + c, 0));
   a.forEach((f, i) => { assert.equal(f.x, b[i].x); assert.equal(f.len, b[i].len); const sp = SPECIES.find((s) => s.id === f.species); assert.ok(f.len >= sp.len[0] && f.len <= sp.len[1]); assert.ok(depthAt(f.x, f.z) > 1, f.species); assert.ok(f.y < 0 && f.y > groundY(f.x, f.z)); });
   assert.ok(a.filter((f) => f.weight > 8).length >= 1, 'a giant lives here');
 });

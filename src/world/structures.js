@@ -1,6 +1,6 @@
 // Every fishable thing in STRUCTURES, plus the ramp, stage, cabins and water tower.
 import * as THREE from 'three';
-import { STRUCTURES, SPOTS, groundY, depthAt, shoreDist, towardDeep } from '../sim/lake.js';
+import { LAKE, STRUCTURES, SPOTS, groundY, depthAt, shoreDist, towardDeep } from '../sim/lake.js';
 import { makeRng, clamp } from '../core/rng.js';
 import { Mesher, instanced, mixc, mulc } from './util.js';
 import { patchMaterial } from './shared.js';
@@ -9,12 +9,13 @@ import { landY } from './terrain.js';
 const WOOD = '#a8845e', WOODD = '#7c5e44', BARK = '#7a6450', DEAD = '#a39684', TIN = '#8fa4a8', RED = '#c8332c', CREAM = '#f2e6c4', ALGAE = '#6d7a3c';
 const of = (t) => STRUCTURES.filter((s) => s.type === t);
 
-function signs() { // one atlas: three painted boards
+function signs() {
+  const [title, r1, r2] = LAKE.look.sign; // one atlas: three painted boards
   if (typeof document === 'undefined') return null;
   const c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d'); g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillStyle = '#c8281e'; g.fillRect(0, 0, 256, 64); g.fillStyle = '#ffd23c'; g.fillRect(0, 4, 256, 4); g.fillRect(0, 56, 256, 4); g.fillStyle = '#fff6d8'; g.font = '900 34px Impact, "Arial Black", sans-serif'; g.fillText('LUNKER LAKE', 128, 34, 236);
+  g.fillStyle = '#c8281e'; g.fillRect(0, 0, 256, 64); g.fillStyle = '#ffd23c'; g.fillRect(0, 4, 256, 4); g.fillRect(0, 56, 256, 4); g.fillStyle = '#fff6d8'; g.font = '900 34px Impact, "Arial Black", sans-serif'; g.fillText(title, 128, 34, 236);
   g.fillStyle = '#123a7a'; g.fillRect(0, 64, 128, 64); g.fillStyle = '#ffd23c'; g.font = '900 30px Impact, "Arial Black", sans-serif'; g.fillText('WEIGH-IN', 64, 97, 118);
-  g.fillStyle = '#f4e8c4'; g.fillRect(128, 64, 128, 64); g.fillStyle = '#1f5a34'; g.fillRect(132, 68, 120, 56); g.fillStyle = '#f4e8c4'; g.font = '900 24px Impact, "Arial Black", sans-serif'; g.fillText('PINHOOK', 192, 86, 112); g.fillText('RAMP', 192, 111, 112);
+  g.fillStyle = '#f4e8c4'; g.fillRect(128, 64, 128, 64); g.fillStyle = '#1f5a34'; g.fillRect(132, 68, 120, 56); g.fillStyle = '#f4e8c4'; g.font = '900 24px Impact, "Arial Black", sans-serif'; g.fillText(r1, 192, 86, 112); g.fillText(r2, 192, 111, 112);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t;
 }
 
@@ -89,24 +90,27 @@ export function buildStructures(U, group) {
     for (let i = 0; i < 6; i++) { const a = i * 1.047 + r() * 0.5, q = i ? s.r * 0.72 : 0, x = s.x + Math.sin(a) * q, z = s.z + Math.cos(a) * q, R = r.range(1.05, 1.45), n = 9, pt = (k, rr, h) => { const t = (k / n) * 6.283, X = x + Math.sin(t) * rr, Z = z + Math.cos(t) * rr; return [X, groundY(X, Z) + h, Z]; };
       m.at(); for (let k = 0; k < n; k++) { m.quad(pt(k, R * 1.5, -0.12), pt(k + 1, R * 1.5, -0.12), pt(k + 1, R, 0.26), pt(k, R, 0.26), '#a98a58'); m.quad(pt(k, R, 0.26), pt(k + 1, R, 0.26), pt(k + 1, R * 0.62, 0.08), pt(k, R * 0.62, 0.08), '#8a6c40'); m.tri(pt(k, R * 0.62, 0.08), pt(k + 1, R * 0.62, 0.08), [x, groundY(x, z) + 0.06, z], '#fff2c8'); } }
   }
-  for (const [k, e] of mz) { let x = 0, z = 0; for (const s of e.list) { x += s.x / e.list.length; z += s.z / e.list.length; } let R = 0; for (const s of e.list) R = Math.max(R, Math.hypot(s.x - x, s.z - z) + 14); put(e.m, x, z, R, k === 'timber' || k === 'island' || k[0] === 'x' ? 900 : 190); }
+  for (const [k, e] of mz) { let x = 0, z = 0; for (const s of e.list) { x += s.x / e.list.length; z += s.z / e.list.length; } let R = 0; for (const s of e.list) R = Math.max(R, Math.hypot(s.x - x, s.z - z) + 14); put(e.m, x, z, R, k[0] === 'x' || ['timber', 'laydown'].includes(SPOTS.find((q) => q.id === k).cover) ? 900 : 190); }
 
   // ---------------- hydrilla
   const gm = new Mesher(41); gm.jitter = 0.14; // unit-height strand
   for (let i = 0; i < 6; i++) { const y0 = i / 6, y1 = (i + 1) / 6, wob = (q) => [Math.sin(q * 5) * 0.05, q, Math.cos(q * 4) * 0.05], a = wob(y0), b = wob(y1), t = i * 1.3, c = mixc('#3f7a2c', '#a4cc4a', y1), W = 0.62 - y0 * 0.22;
     gm.at().tri([a[0] - 0.05, a[1], a[2]], [a[0] + 0.05, a[1], a[2]], b, '#5f8a34');
     for (const o of [0, 2.09, 4.19]) { const s = Math.sin(t + o), q = Math.cos(t + o); gm.tri([b[0] + q * 0.13, y0 + 0.05, b[2] - s * 0.13], [b[0] - q * 0.13, y0 + 0.05, b[2] + s * 0.13], [b[0] + s * W, y1 + 0.05, b[2] + q * W], c); } }
-  const gl = []; for (const s of of('grass')) { const r = makeRng(s.seed); for (let i = 0; i < 46; i++) { const a = r() * 6.28, q = Math.sqrt(r()) * s.r * 0.95, x = s.x + Math.sin(a) * q, z = s.z + Math.cos(a) * q, d = depthAt(x, z); if (d < 1) continue; const h = Math.min(d - 0.15, s.h * r.range(0.5, 1.05) * (1.1 - (q / s.r) * 0.45)); if (h < 0.5) continue; const k = r.range(0.85, 1.6); gl.push({ x, y: -d - 0.1, z, ry: r() * 6.28, sx: k, sy: h, tint: [r.range(0.7, 1.3), r.range(0.85, 1.12), r.range(0.6, 1)] }); } }
-  const G = SPOTS.find((s) => s.id === 'grass'); for (const o of instanced(gm.build(), weed, gl, { tint: true })) { group.add(o); zones.push({ o, x: G.x, z: G.z, r: G.r + 130, grass: true }); }
+  // cover is drawn one clump of water at a time, so weeds at the far end of the lake cost nothing
+  const clumps = (type) => { const m = new Map(); for (const s of of(type)) { let k = SPOTS[0], bd = 1e9; for (const q of SPOTS) { const d = Math.hypot(q.x - s.x, q.z - s.z) / q.r; if (d < bd) { bd = d; k = q; } } if (!m.has(k)) m.set(k, []); m.get(k).push(s); }
+    return [...m.values()].map((list) => { let x = 0, z = 0, r = 0; for (const s of list) { x += s.x / list.length; z += s.z / list.length; } for (const s of list) r = Math.max(r, Math.hypot(s.x - x, s.z - z) + s.r); return { list, x, z, r }; }); };
+  for (const G of clumps('grass')) { const gl = []; for (const s of G.list) { const r = makeRng(s.seed); for (let i = 0; i < 46; i++) { const a = r() * 6.28, q = Math.sqrt(r()) * s.r * 0.95, x = s.x + Math.sin(a) * q, z = s.z + Math.cos(a) * q, d = depthAt(x, z); if (d < 1) continue; const h = Math.min(d - 0.15, s.h * r.range(0.5, 1.05) * (1.1 - (q / s.r) * 0.45)); if (h < 0.5) continue; const k = r.range(0.85, 1.6); gl.push({ x, y: -d - 0.1, z, ry: r() * 6.28, sx: k, sy: h, tint: [r.range(0.7, 1.3), r.range(0.85, 1.12), r.range(0.6, 1)] }); } }
+  for (const o of instanced(gm.build(), weed, gl, { tint: true })) { group.add(o); zones.push({ o, x: G.x, z: G.z, r: G.r + 130, grass: true }); } }
 
   // ---------------- lily pads: leaves, stems, blooms
   const pm = new Mesher(42); pm.jitter = 0.1; pm.at().disc(1, 8, '#4f9a3c', { notch: 0.28 }); pm.jitter = 0; pm.disc(0.42, 6, '#8fc850', { y: 0.015, notch: 0.4 });
   const sm = new Mesher(43); sm.at().tube([0, 0, 0], [0, 1, 0], 0.075, 0.05, 3, '#8a7a3c', { cap: false });
   const fm = new Mesher(44); for (let k = 0; k < 7; k++) { const a = (k / 7) * 6.28; fm.at(0, 0, 0, a).tri([-0.14, 0.05, 0.05], [0.14, 0.05, 0.05], [0, 0.42, 0.55], '#fff4f4'); fm.tri([0.14, 0.05, 0.05], [-0.14, 0.05, 0.05], [0, 0.42, 0.55], '#f4b8d0'); } fm.at(0, 0.05, 0).cone(0.2, 0.35, 5, '#ffd23c');
-  const pl = [], sl = [], fl = []; for (const s of of('pads')) { const r = makeRng(s.seed), used = []; for (let i = 0; i < 60; i++) { const a = r() * 6.28, q = Math.sqrt(r()) * s.r * 0.98, x = s.x + Math.sin(a) * q, z = s.z + Math.cos(a) * q, R = r.range(0.75, 1.55), d = depthAt(x, z); if (d < 0.6 || used.some((u) => Math.hypot(u[0] - x, u[1] - z) < (u[2] + R) * 0.78)) continue; used.push([x, z, R]); pl.push({ x, y: 0.05 + r() * 0.02, z, ry: r() * 6.28, rx: r() < 0.12 ? -0.35 : 0, s: R, tint: r.pick([[1, 1, 1], [1.15, 1.05, 0.8], [0.8, 1, 0.9], [1.7, 0.75, 0.5]]) }); sl.push({ x, y: -d, z, rx: r.range(-0.12, 0.12) / Math.max(1, d * 0.4), sx: 1, sy: d }); if (r() < 0.13) fl.push({ x: x + R * 0.8, y: 0.1, z, ry: r() * 6, s: r.range(1.2, 1.8) }); } }
-  const V = SPOTS.find((s) => s.id === 'lilypad'), pads = []; const padG = pm.build(), padM = patchMaterial(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), U);
+  const pads = [], padG = pm.build(), padM = patchMaterial(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), U);
+  for (const V of clumps('pads')) { const pl = [], sl = [], fl = []; for (const s of V.list) { const r = makeRng(s.seed), used = []; for (let i = 0; i < 60; i++) { const a = r() * 6.28, q = Math.sqrt(r()) * s.r * 0.98, x = s.x + Math.sin(a) * q, z = s.z + Math.cos(a) * q, R = r.range(0.75, 1.55), d = depthAt(x, z); if (d < 0.6 || used.some((u) => Math.hypot(u[0] - x, u[1] - z) < (u[2] + R) * 0.78)) continue; used.push([x, z, R]); pl.push({ x, y: 0.05 + r() * 0.02, z, ry: r() * 6.28, rx: r() < 0.12 ? -0.35 : 0, s: R, tint: r.pick([[1, 1, 1], [1.15, 1.05, 0.8], [0.8, 1, 0.9], [1.7, 0.75, 0.5]]) }); sl.push({ x, y: -d, z, rx: r.range(-0.12, 0.12) / Math.max(1, d * 0.4), sx: 1, sy: d }); if (r() < 0.13) fl.push({ x: x + R * 0.8, y: 0.1, z, ry: r() * 6, s: r.range(1.2, 1.8) }); } }
   for (const o of instanced(padG, padM, pl, { tint: true })) { group.add(o); pads.push(o); zones.push({ o, x: V.x, z: V.z, r: V.r + 700 }); } for (const o of instanced(sm.build(), mat, sl)) { group.add(o); zones.push({ o, x: V.x, z: V.z, r: V.r + 60, underOnly: true }); }
-  for (const o of instanced(fm.build(), padM, fl)) { group.add(o); pads.push(o); zones.push({ o, x: V.x, z: V.z, r: V.r + 400 }); }
+  for (const o of instanced(fm.build(), padM, fl)) { group.add(o); pads.push(o); zones.push({ o, x: V.x, z: V.z, r: V.r + 400 }); } }
 
   // ---------------- the ramp, the stage, the yard
   const T = new Mesher(50), d0 = perches[0], at = d0.w2w; T.jitter = 0.05;
@@ -136,8 +140,13 @@ export function buildStructures(U, group) {
     T.at(0, 2.6, 11.5).box(22, 0.5, 7, WOOD); for (const q of [-10.5, -3.5, 3.5, 10.5]) T.at(q, 0, 14.5).box(0.6, 6, 0.6, CREAM); T.at(0, 5.8, 14.5).box(22, 0.4, 0.4, CREAM); T.at(0, 3, 8.05).box(3.2, 7, 0.3, '#7a2e24'); for (const q of [-6.5, 6.5]) { T.at(q, 5, 8.02).box(4.2, 4.4, 0.2, CREAM); T.at(q, 5.4, 8.15).box(3.4, 3.6, 0.2, '#ffcf6a'); } T.at(-7, 12, -3).box(2.8, 11, 2.8, '#a05a44', { top: '#3a302c' }); T.pop(); };
   const PC = [['#a8683c', '#4c6a5a'], ['#5a8a94', '#8a3a30'], ['#c8a060', '#5a5a64'], ['#8a5038', '#3f6a78']];
   perches.filter((p) => p.w2w).slice(1).forEach((p, i) => { const q = p.w2w(i % 2 ? 6 : -4, -54); cabin(q[0], q[1], p.rot, PC[i][0], PC[i][1], 1); });
-  for (const [x, z] of [[-330, -165], [-20, -262]]) { let X = x, Z = z; const t = towardDeep(X, Z); for (let k = 0; k < 60 && shoreDist(X, Z) > -42; k++) { X -= t.x * 5; Z -= t.z * 5; } for (let k = 0; k < 60 && shoreDist(X, Z) < -46; k++) { X += t.x * 5; Z += t.z * 5; } cabin(X, Z, Math.atan2(t.x, t.z), '#b88a54', '#a03c30', 0.9); }
-  { const x = 170, z = -345, y = landY(x, z), H = 92; T.at(); for (let k = 0; k < 6; k++) { const a = (k / 6) * 6.283; T.tube([x + Math.sin(a) * 15, y - 1, z + Math.cos(a) * 15], [x + Math.sin(a) * 10, y + H, z + Math.cos(a) * 10], 0.9, 0.8, 4, '#cfd8d8', { cap: false }); T.tube([x + Math.sin(a) * 13, y + 40, z + Math.cos(a) * 13], [x + Math.sin(a + 1.05) * 13, y + 40, z + Math.cos(a + 1.05) * 13], 0.4, 0.4, 3, '#b0bcbc', { cap: false }); }
+  for (const [x, z] of LAKE.look.cabins) { let X = x, Z = z; const t = towardDeep(X, Z); for (let k = 0; k < 60 && shoreDist(X, Z) > -42; k++) { X -= t.x * 5; Z -= t.z * 5; } for (let k = 0; k < 60 && shoreDist(X, Z) < -46; k++) { X += t.x * 5; Z += t.z * 5; } cabin(X, Z, Math.atan2(t.x, t.z), '#b88a54', '#a03c30', 0.9); }
+  if (LAKE.look.tower[0] === 'light') { // a white harbor light with a red lantern room and a keeper's shed
+    const [, x, z] = LAKE.look.tower, y = landY(x, z), H = 56; T.at(); T.tube([x, y - 1, z], [x, y + 3, z], 9, 8.4, 10, '#a8a294'); T.tube([x, y + 3, z], [x, y + H * 0.42, z], 5.6, 4.7, 10, '#f4f0e4', { cap: false }); T.tube([x, y + H * 0.42, z], [x, y + H * 0.66, z], 4.7, 4.1, 10, RED, { cap: false }); T.tube([x, y + H * 0.66, z], [x, y + H, z], 4.1, 3.4, 10, '#f4f0e4', { cap: false });
+    T.tube([x, y + H, z], [x, y + H + 0.8, z], 5.2, 5.2, 10, '#3a302c'); T.tube([x, y + H + 0.8, z], [x, y + H + 5.6, z], 2.7, 2.7, 8, '#ffe9a0', { cap: false }); T.tube([x, y + H + 5.6, z], [x, y + H + 9.4, z], 3.8, 0.3, 8, RED);
+    for (let k = 0; k < 8; k++) { const a = k * 0.785; T.tube([x + Math.sin(a) * 4.9, y + H + 0.8, z + Math.cos(a) * 4.9], [x + Math.sin(a) * 4.9, y + H + 3.2, z + Math.cos(a) * 4.9], 0.14, 0.14, 3, '#3a302c'); }
+    T.at(x + 13, y - 0.5, z + 3, 0.5).push(); T.at(0, 0, 0).box(9, 7, 7, '#f0eadc'); T.at(0, 0, 0); T.quad([-5.4, 6.6, 4.4], [5.4, 6.6, 4.4], [5.4, 10.6, 0], [-5.4, 10.6, 0], RED, 1.1); T.quad([5.4, 6.6, -4.4], [-5.4, 6.6, -4.4], [-5.4, 10.6, 0], [5.4, 10.6, 0], RED); T.tri([4.5, 7, 3.5], [4.5, 7, -3.5], [4.5, 10.4, 0], '#f0eadc'); T.tri([-4.5, 7, -3.5], [-4.5, 7, 3.5], [-4.5, 10.4, 0], '#f0eadc'); T.pop();
+  } else { const [, x, z] = LAKE.look.tower, y = landY(x, z), H = 92; T.at(); for (let k = 0; k < 6; k++) { const a = (k / 6) * 6.283; T.tube([x + Math.sin(a) * 15, y - 1, z + Math.cos(a) * 15], [x + Math.sin(a) * 10, y + H, z + Math.cos(a) * 10], 0.9, 0.8, 4, '#cfd8d8', { cap: false }); T.tube([x + Math.sin(a) * 13, y + 40, z + Math.cos(a) * 13], [x + Math.sin(a + 1.05) * 13, y + 40, z + Math.cos(a + 1.05) * 13], 0.4, 0.4, 3, '#b0bcbc', { cap: false }); }
     T.tube([x, y, z], [x, y + H, z], 2, 2, 6, '#cfd8d8', { cap: false }); T.tube([x, y + H - 2, z], [x, y + H + 8, z], 8, 17, 12, '#dfe6e0', { cap: false }); T.tube([x, y + H + 8, z], [x, y + H + 14, z], 17, 17, 12, RED, { cap: false }); T.tube([x, y + H + 14, z], [x, y + H + 22, z], 17, 17, 12, '#f2efe0', { cap: false }); T.tube([x, y + H + 22, z], [x, y + H + 32, z], 17.6, 1.2, 12, '#dfe6e0'); T.tube([x, y + H + 7, z], [x, y + H + 7.8, z], 19, 19, 12, '#a8b4b4'); }
   const yardMesh = new THREE.Mesh(T.build(), mat); yardMesh.matrixAutoUpdate = false; group.add(yardMesh);
 

@@ -2,11 +2,11 @@
 import { makeRng, clamp, lerp, smoothstep } from '../core/rng.js';
 import { SPECIES, weightOf } from './species.js';
 import { LURES, COLOR } from './tackle.js';
-import { STRUCTURES, SPOTS, groundY, depthAt, isWater, shoreDist, towardDeep, spotAt } from './lake.js';
+import { LAKE, STRUCTURES, perLake, groundY, depthAt, isWater, shoreDist, towardDeep, spotAt } from './lake.js';
 import { turnTo, wrapPi } from './lurePhysics.js';
 
 const LURE_IDX = Object.fromEntries(LURES.map((l, i) => [l.id, i]));
-const SCHOOL = { spotted: 5, whitebass: 8, bluegill: 6, blackcrappie: 5, whitecrappie: 5 };
+const SCHOOL = { spotted: 5, whitebass: 8, bluegill: 6, blackcrappie: 5, whitecrappie: 5, walleye: 4, yellowperch: 7, rockbass: 4, channelcat: 3 };
 const BULK = { swimbait: 1.5, worm: 0.6, frog: 1.05, spinner: 0.9, lipless: 1 };
 const BUSY = { notice: 1, follow: 1, inspect: 1, strike: 1 };
 export const MIN_DEPTH = 1.3;
@@ -14,12 +14,12 @@ const HEAVY = { pads: 1, timber: 1, laydown: 1, grass: 1, brush: 0.9, dock: 0.7,
 export { HEAVY };
 
 // Structures grouped by the named water they sit in, so stump fish live on Stump Flat and not on whichever type has most pieces.
-const GROUPS = (() => {
+const GROUPS = perLake(() => {
   const m = new Map();
   for (const s of STRUCTURES) { const sp = spotAt(s.x, s.z), k = s.type + '|' + (sp ? sp.id : 'x' + s.id); if (!m.has(k)) m.set(k, []); m.get(k).push(s); }
   return [...m.values()];
-})();
-const OPEN = SPOTS.find((s) => s.cover === 'open');
+});
+const OPEN = perLake(({ SPOTS }) => SPOTS.filter((s) => s.cover === 'open'));
 
 const depthFit = (sp, d) => { const [lo, hi] = sp.depth; return d < lo ? Math.exp(-(((lo - d) / 3) ** 2)) : d > hi ? Math.exp(-(((d - hi) / 5) ** 2)) : 1; };
 export const affinity = (sp, s) => (sp.cover[s.type] || 0) * depthFit(sp, s.depth);
@@ -27,8 +27,9 @@ export const affinity = (sp, s) => (sp.cover[s.type] || 0) * depthFit(sp, s.dept
 export function createPopulation(seed) {
   const rng = makeRng(seed ^ 0x51f15e), fish = [];
   for (const sp of SPECIES) {
+    if (!LAKE.fish[sp.id]) continue;
     // stratified sizes: every lake gets its share of dinks, keepers and a couple of true giants
-    const n = sp.count, lens = [];
+    const n = LAKE.fish[sp.id], lens = [];
     for (let i = 0; i < n; i++) lens.push(quantLen(sp, (i + rng()) / n, rng));
     for (let i = n - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)), t = lens[i]; lens[i] = lens[j]; lens[j] = t; }
     const per = SCHOOL[sp.id] || 1; let home = null;
@@ -42,13 +43,14 @@ function quantLen(sp, u, rng) {
   return clamp(sp.typical + rng.gauss() * (hi - lo) * 0.105, lo, sp.typical + (hi - sp.typical) * 0.5);
 }
 function pickHome(sp, rng) {
-  let total = 0; const w = GROUPS.map((g) => { let a = 0; for (const s of g) a += affinity(sp, s); a = (a / g.length) * Math.min(1, 0.35 + g.length / 10); total += a; return a; });
+  let total = 0; const groups = GROUPS(), w = groups.map((g) => { let a = 0; for (const s of g) a += affinity(sp, s); a = (a / g.length) * Math.min(1, 0.35 + g.length / 10); total += a; return a; });
   const open = (sp.cover.open || 0) * 2.2; let r = rng() * (total + open);
-  for (let i = 0; i < GROUPS.length; i++) { r -= w[i]; if (r < 0) {
-    const g = GROUPS[i]; for (let t = 0; t < 12; t++) { const s = rng.pick(g); if (affinity(sp, s) > 0.25 * rng()) return s; } return g[0];
+  for (let i = 0; i < groups.length; i++) { r -= w[i]; if (r < 0) {
+    const g = groups[i]; for (let t = 0; t < 12; t++) { const s = rng.pick(g); if (affinity(sp, s) > 0.25 * rng()) return s; } return g[0];
   } }
-  for (let t = 0; t < 60; t++) { const a = rng() * 6.283, q = Math.sqrt(rng()) * OPEN.r, x = OPEN.x + Math.cos(a) * q, z = OPEN.z + Math.sin(a) * q; if (depthAt(x, z) > 9) return { type: 'open', x, z, r: 30, h: 0, depth: depthAt(x, z) }; }
-  return { type: 'open', x: OPEN.x, z: OPEN.z, r: 30, h: 0, depth: depthAt(OPEN.x, OPEN.z) };
+  const opens = OPEN(), O = opens.length > 1 ? rng.pick(opens) : opens[0];
+  for (let t = 0; t < 60; t++) { const a = rng() * 6.283, q = Math.sqrt(rng()) * O.r, x = O.x + Math.cos(a) * q, z = O.z + Math.sin(a) * q; if (depthAt(x, z) > 9) return { type: 'open', x, z, r: 30, h: 0, depth: depthAt(x, z) }; }
+  return { type: 'open', x: O.x, z: O.z, r: 30, h: 0, depth: depthAt(O.x, O.z) };
 }
 function wetNear(x, z, r, rng, min = 1.8) {
   for (let i = 0; i < 14; i++) { const a = rng() * 6.283, q = Math.sqrt(rng()) * r, px = x + Math.cos(a) * q, pz = z + Math.sin(a) * q; if (isWater(px, pz) && depthAt(px, pz) > min) return { x: px, z: pz }; }
@@ -111,7 +113,7 @@ export function createFishAI(fish, ctx) {
     else if (home === 'rock' && (spec.id === 'jig' || spec.id === 'deepcrank' || spec.id === 'jerkbait')) covF = 1.12;
     else if (spec.id === 'swimbait') covF = 1.1; else if (spec.id === 'worm' && f.home.h) covF = 1.18;
     let depthF = 1;
-    if (useDepth) { const up = L.y - f.y, r = up > 0 ? 3.5 + cond.visibility * 0.17 + (sp.family === 'bass' ? 1.5 : 0) : 3.2; const q = Math.max(0, Math.abs(up) - 1) / r; depthF = Math.exp(-q * q); if (spec.kind === 'topwater') depthF = Math.max(depthF, 0.6 * (1 - smoothstep(6, 16, up))); }
+    if (useDepth) { const up = L.y - f.y, r = up > 0 ? 3.5 + cond.visibility * 0.17 + (sp.family === 'panfish' ? 0 : 1.5) : 3.2; const q = Math.max(0, Math.abs(up) - 1) / r; depthF = Math.exp(-q * q); if (spec.kind === 'topwater') depthF = Math.max(depthF, 0.6 * (1 - smoothstep(6, 16, up))); }
     const fresh = Math.exp(-0.55 * f.seen[li]) * Math.exp(-0.07 * ctx.press);
     let A = app * sizeF * techF * colorF * stealth * lightF * covF * depthF * fresh * (0.7 + 0.45 * cond.activity) * (0.72 + 0.34 * sp.aggression) * f.vigor * (1 - 0.12 * f.big * sp.wary);
     if (A > 0.8) A = 0.8 + 0.25 * (A - 0.8); // a perfect day is still fishing

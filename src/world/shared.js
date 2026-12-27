@@ -1,6 +1,7 @@
 // Shared uniforms, palettes and the material patch that gives everything the same air and water.
 import * as THREE from 'three';
 import { clamp, lerp, smoothstep } from '../core/rng.js';
+import { LAKE } from '../sim/lake.js';
 
 const C = (h) => new THREE.Color(h), u = (value) => ({ value });
 
@@ -33,7 +34,8 @@ export function createShared(conditions, noise, lake) {
     uBoat: u(new THREE.Vector4(0, 0, 0, 1)), uLight: u(1), uFogRange: u(new THREE.Vector2(100, 2000)),
   };
   const slots = [U.uZen, U.uMid, U.uHor, U.uSunCol, U.uAir, U.uSunFog, null, null, U.uCloudLit, U.uCloudShade];
-  const amb = C(0), ambG = C(0), tmp = C(0), tree = C('#1f5a34'), treeDim = C('#25483c'), clay = C('#b4502c');
+  const amb = C(0), ambG = C(0), tmp = C(0), look = LAKE.look, tree = C(look.tree), treeDim = C(look.treeDim), clay = C(look.clay);
+  const waters = { ...WATER }; for (const k in look.water) waters[k] = look.water[k].map(C);
   const state = { U, amb, ambG, sunPow: 3, ambPow: 1.5, near: 100, far: 2000, waterVis: 20, waterLight: 1 };
 
   state.refresh = () => {
@@ -55,7 +57,7 @@ export function createShared(conditions, noise, lake) {
     const f = clamp((h - 5.7) / 13.4, -0.02, 1), el = Math.sin(f * Math.PI) * 1.2 + 0.035, az = lerp(0.86, 5.4, f);
     U.uSunDir.value.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).normalize();
     // Water
-    const W = WATER[conditions.clarity], wl = lerp(0.74, 1.05, smoothstep(0.05, 0.75, light)); state.waterLight = wl; U.uLight.value = wl;
+    const W = waters[conditions.clarity], wl = lerp(0.74, 1.05, smoothstep(0.05, 0.75, light)); state.waterLight = wl; U.uLight.value = wl;
     const dawn = (1 - smoothstep(6.2, 9, h)) * (1 - grey) * 0.3;
     U.uWUp.value.copy(W[0]).lerp(U.uHor.value, dawn).multiplyScalar(wl * 1.05); U.uWMid.value.copy(W[1]).lerp(U.uHor.value, dawn * 0.35).multiplyScalar(wl * 0.95); U.uWDn.value.copy(W[2]).multiplyScalar(wl);
     U.uWTint.value.copy(W[3]); U.uWAbs.value.copy(W[4]);

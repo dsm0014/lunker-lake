@@ -31,10 +31,11 @@ No screen closes itself. The caller answers an intent with `show` or `hide`.
 
 | id | data | intents |
 |---|---|---|
-| `title` | `{ best? }` | `start {mode}`, `open {screen: log, howto, options}` |
+| `title` | `{ best? }` | `water {mode}`, `open {screen: log, howto, options}` |
+| `water` | `{ mode, lake }`: pick a lake; `lake` is the one played last | `start {mode, lake}`, `close` |
 | `briefing` | `{ conditions, tips[], host, mode }`. A tip written `Place: advice` gets a heading. | `launch`, `open {screen: tackle}` |
 | `tackle` | `{ loadout[6], active }` | `loadout {loadout, active}` on every change or slot pick, `close` |
-| `catch` | `{ fish {species, len, weight}, isRecord, isKeeper, canKeep, livewell[], cull, bonus? }`. `cull` = the fish that would go, or null. | `keep {cull: bool}`, `release` |
+| `catch` | `{ fish {species, len, weight}, isRecord, isKeeper, canKeep, livewell[], cull, bonus?, why? }`. `cull` = the fish that would go, or null. `why` = the reason it can not be kept. | `keep {cull: bool}`, `release` |
 | `log` | `{ best: { [speciesId]: {len, weight, lure, count} } }` | `close` |
 | `howto` | none | `close` |
 | `options` | `{ settings {retro, music, sfx, camShake, dayLength} }` | `settings {settings}` on every change, `close` |

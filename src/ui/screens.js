@@ -6,7 +6,8 @@ import { bigCanvas, mk, stamp } from './font.js';
 import { Px, drawFish, drawHank, arrow } from './art.js';
 import { cadence, drawCadence } from './cadence.js';
 import { tackle } from './tackle.js';
-import { map } from './map.js';
+import { map, chart, chartRatio } from './map.js';
+import { LAKE_IDS, getLake } from '../sim/lake.js';
 
 const panel = (cls, title, onclose, ...kids) => h('div.panel.' + cls, h('div.hd', text(title, { big: 'gold', cls: 'hdt' }), onclose && btn('CLOSE', onclose, { cls: 'x' })), ...kids);
 const stars = (n) => h('span.stars', { label: `${n} of 5 stars` }, [1, 2, 3, 4, 5].map((i) => ic(i <= n ? 'star' : 'starOff')));
@@ -29,13 +30,22 @@ function title(ctx, data, keep) {
   };
   const go = (fn) => () => { fn(); }, item = (label, fn) => h('button.mi', { type: 'button', label, onclick: go(fn) }, ic('hook'), text(label, { bold: true, one: true }));
   const open = (screen) => () => ctx.emit('open', { screen });
-  const menu = h('div.menu.wood', item('TOURNAMENT', () => ctx.emit('start', { mode: 'tournament' })), item('FREE FISHING', () => ctx.emit('start', { mode: 'free' })), item('TROPHY LOG', open('log')), item('HOW TO FISH', open('howto')), item('OPTIONS', open('options')));
+  const menu = h('div.menu.wood', item('TOURNAMENT', () => ctx.emit('water', { mode: 'tournament' })), item('FREE FISHING', () => ctx.emit('water', { mode: 'free' })), item('TROPHY LOG', open('log')), item('HOW TO FISH', open('howto')), item('OPTIONS', open('options')));
   const start = h('button.press', { type: 'button', label: 'Press start', onclick: () => { S.menu = true; swap(); ctx.emit('sfx', { name: 'ui_ok' }); } }, art(bigCanvas('PRESS START', { ramp: 'cream', up: ctx.mode === 'desk' ? 2 : 1, depth: 1 }), 1));
   const slot = h('div.tslot'), best = Object.values(data.best || {}).reduce((a, b) => Math.max(a, b?.weight || 0), 0);
   const foot = h('div.foot', best ? text(`BEST FISH ${wt(best)}`, { color: 'brass', bold: true }) : text('A CARTRIDGE DREAM OF 1995', { color: 'dim' }));
   const swap = () => { slot.textContent = ''; slot.append(S.menu ? menu : start); (S.menu ? menu.firstChild : start).focus({ preventScroll: true }); }; slot.append(S.menu ? menu : start);
   const el = h('div.title' + (ctx.mode === 'desk' && ctx.ah < 440 ? '.side' : ''), { label: 'Lunker Lake' }, h('div.hero0', art(hero.c)), h('div.tcol', slot, foot)); paint(8);
   return { el, state: S, back: () => { if (S.menu) { S.menu = false; swap(); } }, tick: (f) => { if (!ctx.reduced) paint(f + 8); } };
+}
+
+/* ------------------------------------------------------------- pick your water */
+function water(ctx, data) {
+  const W = ctx.mode === 'desk' ? 208 : ctx.mode === 'port' ? 132 : 84, FW = ctx.mode === 'desk' ? 64 : 60, go = (id) => ctx.emit('start', { mode: data.mode, lake: id });
+  const cards = LAKE_IDS.map((id) => { const l = getLake(id), src = chart(W, Math.round(W / chartRatio(l)), l), c = mk(src.width, src.height); c.getContext('2d').drawImage(src, 0, 0);
+    return h('button.lakec' + (id === data.lake ? '.last' : ''), { type: 'button', label: `${l.name}, ${l.place}. ${l.blurb}`, onclick: () => go(id) }, h('div.lchart', art(c)),
+      h('div.linfo', text(l.name, { bold: true, color: 'brass' }), text(`${l.place}, ${l.season.toLowerCase()}`, { color: 'sky' }), text(l.blurb, { color: 'cream' }), h('div.lfish', l.faces.map((f) => ctx.pics.fish(f, SPECIES_BY_ID[f].typical, FW, { maxH: 30 }))), data.mode === 'tournament' && ctx.mode !== 'land' && text(l.rules, { color: 'dim' }))); });
+  return { el: panel('water', 'PICK YOUR WATER', () => ctx.emit('close'), h('div.lakes', cards)), first: () => cards[Math.max(0, LAKE_IDS.indexOf(data.lake))], back: () => ctx.emit('close') };
 }
 
 /* ------------------------------------------------------------- briefing */
@@ -45,8 +55,8 @@ function briefing(ctx, data) {
   const say = text(line, { color: 'brown' }), words = [...say.children]; words.forEach((w) => (w.style.visibility = 'hidden'));
   const sky = c.sky?.id || 'clear', deg = c.windDir || 0, dirs = ['S', 'SE', 'E', 'NE', 'N', 'NW', 'W', 'SW'], from = dirs[(Math.round((deg + Math.PI) / (Math.PI / 4)) + 8) % 8];
   const g = (i, label, v, sub) => h('div.gz', ic(i), h('div', text(label, { color: 'dim', one: true }), text(v, { bold: true, color: 'brass' }), sub && text(sub, { color: 'cream' })));
-  const warm = c.tempF > 76 ? 'Fish go deep by noon' : c.tempF < 64 ? 'Slow it way down' : 'Prime feeding range';
-  const el = panel('brief', data.mode === 'free' ? 'FREE FISHING' : 'MORNING REPORT', null,
+  const warm = c.tempF < 50 ? 'Ice cold. Long pauses' : c.tempF > 76 ? 'Fish go deep by noon' : c.tempF < 64 ? 'Slow it way down' : 'Prime feeding range';
+  const el = panel('brief', data.lake ? data.lake.name.toUpperCase() : data.mode === 'free' ? 'FREE FISHING' : 'MORNING REPORT', null,
     h('div.bbody', h('div.talk', hank, h('div.bubble', say)),
       h('div.gzs', g(sky, 'SKY', c.sky?.name || '', { clear: 'Bright. Fish tight to cover', partly: 'Light comes and goes', overcast: 'Fish will roam and chase', rain: 'Topwater all day long' }[sky]), g('water', 'CLARITY', { clear: 'CLEAR', stain: 'STAINED', dark: 'MUDDY' }[c.clarity] || '', { clear: 'Natural colors, long casts', stain: 'Chartreuse and craw', dark: 'Dark or loud lures' }[c.clarity]), g('wind', 'WIND', `${c.wind ?? 0} MPH ${c.wind ? from : ''}`, c.wind > 12 ? 'Rough. Use heavy lures' : c.wind > 4 ? 'A nice ripple helps' : 'Slick calm. Go quiet'), g('temp', 'WATER', `${c.tempF ?? 70}°`, warm)),
       tips.length > 0 && h('div.paper.tips', h('div.ttl', text(`HANK'S PICKS`, { bold: true, color: 'redDk', one: true })), tips.slice(0, 3).map((t) => { const [a, ...b] = String(t).split(':'); return h('div.tip', ic('hook'), h('div', b.length ? [text(a, { bold: true, color: 'greenDk' }), text(b.join(':').trim(), { color: 'brown' })] : text(t, { color: 'brown' }))); }))),
@@ -58,13 +68,13 @@ function briefing(ctx, data) {
 /* ------------------------------------------------------------- catch */
 function board(len, mx, W) { // measuring board
   const p = new Px(W, 17), X = (v) => 2 + Math.round((v / mx) * (W - 5)); p.r(0, 0, W, 17, PAL.ink).r(1, 1, W - 2, 15, '#ecd6a0').r(1, 1, W - 2, 5, '#e09a28').r(1, 1, X(len) - 1, 5, '#6fe04c').r(1, 1, X(len) - 1, 1, '#fff');
-  for (let i = 0; i <= mx; i++) { const m = i % 5 === 0; p.r(X(i), 6, 1, m ? 4 : 2, '#3a1c10'); if (m && i && i < mx) stamp(p.g, String(i), X(i), 9, '#3a1c10', { align: 'center' }); }
+  for (let i = 0; i <= mx; i++) { const m = i % 5 === 0; p.r(X(i), 6, 1, m ? 4 : 2, '#3a1c10'); if (m && i && i < mx && (mx <= 35 || i % 10 === 0)) stamp(p.g, String(i), X(i), 9, '#3a1c10', { align: 'center' }); }
   p.poly([[X(len) - 3, 0], [X(len) + 4, 0], [X(len) + 0.5, 6]], '#e0342b'); return art(p.c);
 }
 function katch(ctx, data) {
   const f = data.fish, sp = SPECIES_BY_ID[f.species], n = rankOf(f, sp), W = ctx.mode === 'desk' ? 210 : ctx.mode === 'port' ? 170 : 140, w = text(wt(f.weight), { big: 'gold', up: ctx.mode === 'desk' ? 3 : 2, depth: 1 });
   const rk = art(bigCanvas(n === 5 && sp.family === 'panfish' ? 'SLAB!' : RANKS[n], { ramp: n > 3 ? 'red' : n > 1 ? 'green' : 'steel', up: 1 })), well = data.livewell || [], full = !!data.cull, cull = data.cull && typeof data.cull === 'object' ? data.cull : null;
-  const why = !data.isKeeper ? (sp.family === 'panfish' || f.species === 'whitebass' ? 'Panfish do not weigh in. Back she goes.' : 'Bass must go 12 inches to keep.') : full && !data.canKeep ? 'Livewell is full and this one will not help.' : cull ? `Livewell is full. Smallest is ${wt(cull.weight)}.` : `${well.length} of 5 in the livewell.`;
+  const why = !data.isKeeper && data.why ? data.why : !data.isKeeper ? (sp.family === 'panfish' || f.species === 'whitebass' ? 'Panfish do not weigh in. Back she goes.' : 'Bass must go 12 inches to keep.') : full && !data.canKeep ? 'Livewell is full and this one will not help.' : cull ? `Livewell is full. Smallest is ${wt(cull.weight)}.` : `${well.length} of 5 in the livewell.`;
   const keepB = data.canKeep && btn(full ? 'CULL SMALLEST' : 'KEEP', () => ctx.emit('keep', { cull: full }), { cls: 'go', icon: 'fish' }), relB = btn('RELEASE', () => ctx.emit('release'), {});
   const win = h('div.tank', ctx.pics.fish(f.species, f.len, W - 20, { maxH: ctx.mode === 'desk' ? 108 : ctx.mode === 'port' ? 80 : 64 }));
   const el = panel('catch', sp.name, null, h('div.cbody', h('div.cl', win, board(f.len, Math.ceil(Math.max(sp.len[1], f.len) / 5) * 5, W)), h('div.cr', h('div.rk', stars(n), rk), w, text(`${f.len.toFixed(1)} INCHES`, { bold: true, one: true }), data.isRecord && h('div.rec', text('NEW PERSONAL BEST', { bold: true, one: true, color: 'brown' })), data.bonus > 0 && text(`FISH FRY BONUS +${data.bonus} MIN`, { bold: true, color: 'green' }), text(why, { color: 'dim' }))), h('div.acts', relB, keepB));
@@ -74,12 +84,12 @@ function katch(ctx, data) {
 
 /* ------------------------------------------------------------- trophy log */
 function log(ctx, data) {
-  const best = data.best || {}, got = SPECIES.filter((s) => best[s.id]?.count).length, W = ctx.mode === 'desk' ? 104 : ctx.mode === 'port' ? 76 : 70, maxH = ctx.mode === 'desk' ? 62 : ctx.mode === 'port' ? (ctx.aw < 220 ? 31 : 47) : 29;
+  const best = data.best || {}, got = SPECIES.filter((s) => best[s.id]?.count).length, W = ctx.mode === 'desk' ? 82 : ctx.mode === 'port' ? 76 : 70, maxH = ctx.mode === 'desk' ? 50 : ctx.mode === 'port' ? (ctx.aw < 220 ? 31 : 47) : 29;
   const cards = SPECIES.map((s) => { const b = best[s.id], ok = b && b.weight > 0; return h('button.tro' + (ok ? '' : '.no'), { type: 'button', label: ok ? `${s.name}, best ${wt(b.weight)}` : `${s.name}, not caught yet`, onclick: () => pick(s) }, h('div.tw', ok ? ctx.pics.fish(s.id, b.len, W, { maxH }) : ctx.pics.fish(s.id, s.typical, W, { sil: '#0a1430', maxH })), text(s.short, { one: true, bold: true, color: ok ? 'brass' : 'dim' }), ok ? text(wt(b.weight), { one: true }) : text('NOT YET', { one: true, color: 'dim' })); });
   const info = h('div.paper.info'); let cur = SPECIES.find((s) => best[s.id]) || SPECIES[0];
   function pick(s) { cur = s; const b = best[s.id]; info.textContent = ''; info.append(h('div.row.sb', text(s.name, { bold: true, color: 'redDk' }), b && stars(rankOf(b, s))), text(b ? `${wt(b.weight)}, ${b.len.toFixed(1)} IN on the ${LURE[b.lure]?.name || 'lure'}. ${b.count || 1} caught.` : s.blurb, { color: 'brown' })); cards.forEach((c, i) => c.classList.toggle('on', SPECIES[i] === s)); }
   cards.forEach((c, i) => c.addEventListener('focus', () => pick(SPECIES[i]))); pick(cur);
-  return { el: panel('log', 'TROPHY LOG', () => ctx.emit('close'), h('div.tros', cards), h('div.lf', info, h('div.cnt', text(`${got}/8`, { big: 'sky' }), text('SPECIES', { one: true, color: 'dim' })))), first: () => cards[SPECIES.indexOf(cur)], back: () => ctx.emit('close') };
+  return { el: panel('log', 'TROPHY LOG', () => ctx.emit('close'), h('div.tros', cards), h('div.lf', info, h('div.cnt', text(`${got}/${SPECIES.length}`, { big: 'sky' }), text('SPECIES', { one: true, color: 'dim' })))), first: () => cards[SPECIES.indexOf(cur)], back: () => ctx.emit('close') };
 }
 
 /* ------------------------------------------------------------- how to fish */
@@ -137,12 +147,12 @@ function pause(ctx) {
 /* ------------------------------------------------------------- weigh-in */
 function dial(p, v, mx, bump) {
   p.clear(); const cx = 48, cy = 46; p.r(20, 84, 56, 8, '#3a1c10').r(24, 80, 48, 6, '#7a4322').r(24, 80, 48, 1, '#d08a4a'); p.ell(cx, cy, 44, 44, PAL.ink).ell(cx, cy, 42, 42, '#e09a28').ell(cx, cy, 42, 42, '#fff0a0', (x, y) => x + y < 62).ell(cx, cy, 38, 38, PAL.ink).ell(cx, cy, 36.5, 36.5, '#fff3cf');
-  const A = (q) => -Math.PI * 1.25 + clamp01(q / mx) * Math.PI * 1.5, st = mx >= 20 ? 5 : mx > 10 ? 2 : 1;
-  for (let i = 0; i <= mx; i++) { const a = A(i), m = i % st === 0; p.line(cx + Math.cos(a) * 34, cy + Math.sin(a) * 34, cx + Math.cos(a) * (m ? 28 : 31), cy + Math.sin(a) * (m ? 28 : 31), i > mx * 0.8 ? '#e0342b' : '#3a1c10'); if (m) stamp(p.g, String(i), Math.round(cx + Math.cos(a) * 22) + 1, Math.round(cy + Math.sin(a) * 22) - 3, '#3a1c10', { align: 'center' }); }
+  const A = (q) => -Math.PI * 1.25 + clamp01(q / mx) * Math.PI * 1.5, st = mx > 100 ? 50 : mx > 40 ? 20 : mx >= 20 ? 5 : mx > 10 ? 2 : 1;
+  for (let i = 0; i <= mx; i += mx > 40 ? 5 : 1) { const a = A(i), m = i % st === 0; p.line(cx + Math.cos(a) * 34, cy + Math.sin(a) * 34, cx + Math.cos(a) * (m ? 28 : 31), cy + Math.sin(a) * (m ? 28 : 31), i > mx * 0.8 ? '#e0342b' : '#3a1c10'); if (m) stamp(p.g, String(i), Math.round(cx + Math.cos(a) * 22) + 1, Math.round(cy + Math.sin(a) * 22) - 3, '#3a1c10', { align: 'center' }); }
   const a = A(v + bump); p.line(cx - Math.cos(a) * 8, cy - Math.sin(a) * 8, cx + Math.cos(a) * 30, cy + Math.sin(a) * 30, '#e0342b', 2).ell(cx, cy, 4, 4, PAL.ink).ell(cx, cy, 2.4, 2.4, '#ffd24a');
 }
 function weighin(ctx, data, keep) {
-  const bag = [...(data.bag || [])].sort((a, b) => a.weight - b.weight), total = data.total ?? bag.reduce((s, f) => s + f.weight, 0), mx = [10, 15, 20, 30, 40].find((m) => m >= total * 1.08) || 50, S = keep || { done: false };
+  const bag = [...(data.bag || [])].sort((a, b) => a.weight - b.weight), total = data.total ?? bag.reduce((s, f) => s + f.weight, 0), mx = [10, 15, 20, 30, 40, 60, 80, 100, 150].find((m) => m >= total * 1.08) || 250, S = keep || { done: false };
   const d = new Px(96, 94), num = text('0.00', { big: 'gold', up: 2, depth: 1 }), fly = h('div.fly'), tally = h('div.tally'), hank = hankBox(), cv = hank.querySelector('canvas'), say = h('div.bubble'), board2 = h('div.lead-b', h('div.soon', text('STANDINGS TO FOLLOW', { color: 'dim', one: true }))), award = h('div.award');
   const speak = (s) => { say.textContent = ''; say.append(text(s, { color: 'brown' })); talkT = 14; }; let talkT = 0, at = -1, shown = 0, target = 0, v = 0, wait = 6, kick = 0;
   const next = btn(S.done ? 'DONE' : 'SKIP', () => { if (!S.done) finish(); else ctx.emit('done'); }, { cls: 'go' });
@@ -167,4 +177,4 @@ function weighin(ctx, data, keep) {
   } };
 }
 
-export const SCREENS = { title, briefing, tackle, catch: katch, log, howto, options, pause, map, weighin };
+export const SCREENS = { title, water, briefing, tackle, catch: katch, log, howto, options, pause, map, weighin };

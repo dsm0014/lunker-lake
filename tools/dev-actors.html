@@ -18,7 +18,7 @@ function stage(w, h, { bg = 0x2f7470, fog = 0 } = {}) {
   s.add(new THREE.HemisphereLight(0xcfeee6, 0x3c5a46, 1.7)); const d = new THREE.DirectionalLight(0xfff0d0, 2.0); d.position.set(3, 8, 5); s.add(d); return s;
 }
 const ortho = (w, h, k) => { const m = new THREE.OrthographicCamera(-w * k, w * k, h * k, -h * k, 0.1, 100); m.position.set(0, 0, 20); return m; };
-const lens = { largemouth: 20, smallmouth: 18, spotted: 17, whitebass: 14, bluegill: 8, redear: 10, blackcrappie: 12, whitecrappie: 13 };
+const lens = { largemouth: 20, smallmouth: 18, spotted: 17, whitebass: 14, bluegill: 8, redear: 10, blackcrappie: 12, whitecrappie: 13, muskellunge: 40, northernpike: 27, walleye: 19, channelcat: 21, sturgeon: 46, yellowperch: 9, rockbass: 8 };
 const pose = (f, o) => { for (let i = 0; i < 6; i++) f.update(0.5, o); };
 const S = {
   fish({ mouth = 0, yaw = 0.15, len = 1, ids = SPECIES.map((q) => q.id) } = {}) { // every species, same screen length

@@ -4,10 +4,11 @@
 <body><canvas id="bg" width="160" height="100"></canvas><div id="ui"></div><div class="t" id="s" hidden></div><div class="t" id="c" hidden></div>
 <script type="importmap">{ "imports": { "three": "../vendor/three.module.min.js" } }</script>
 <script type="module">
-// ?s=<screen> opens a screen, ?h=<drive|idle|power|working|hot|strike|fight|jump> shows a HUD state, &touch=1, &portraits=1 (needs actors)
+// ?s=<screen> opens a screen, ?h=<drive|idle|power|working|hot|strike|fight|jump> shows a HUD state, &lake=stclair, &touch=1, &portraits=1 (needs actors)
 import { createUI } from '../src/ui/ui.js';
 import { DEFAULT_LOADOUT } from '../src/sim/tackle.js';
-const q = new URLSearchParams(location.search), g = bg.getContext('2d'), touch = q.has('touch');
+import { setLake } from '../src/sim/lake.js';
+const q = new URLSearchParams(location.search); setLake(q.get('lake')); const g = bg.getContext('2d'), touch = q.has('touch');
 const under = ['working', 'hot', 'strike', 'fight'].includes(q.get('h'));
 for (let y = 0; y < 100; y++) { g.fillStyle = under ? `rgb(${30 - y * .15},${110 - y * .6},${130 - y * .5})` : y < 42 ? `rgb(${90 + y * 3},${150 + y * 1.4},${220 - y})` : `rgb(${40 - (y - 42) * .3},${120 - (y - 42) * .8},${160 - (y - 42) * .6})`; g.fillRect(0, y, 160, 1); }
 if (!under) for (let x = 0; x < 160; x += 3) { g.fillStyle = x % 2 ? '#2f6a3c' : '#3c7a40'; const h = 6 + Math.sin(x * .3) * 3 + Math.sin(x * .07) * 4; g.fillRect(x, 42 - h, 3, h); }
@@ -19,13 +20,13 @@ const lw = [{ species: 'largemouth', weight: 2.44, len: 15.7 }, { species: 'spot
 let settings = { retro: true, music: .6, sfx: .8, camShake: true, dayLength: 'normal' }, loadout = DEFAULT_LOADOUT.map(r => ({ ...r })), active = 3;
 const best = { largemouth: { len: 22.4, weight: 7.08, lure: 'swimbait', count: 14 }, bluegill: { len: 9.2, weight: .82, lure: 'cricket', count: 31 }, blackcrappie: { len: 13.1, weight: 1.53, lure: 'tube', count: 9 }, spotted: { len: 14.7, weight: 1.9, lure: 'dropshot', count: 3 }, redear: { len: 10, weight: 1.05, lure: 'beetle', count: 2 } };
 const DATA = {
-  title: () => ({ best }), briefing: () => ({ conditions, mode: 'tournament', host: "Don't marry one lure. If they follow and quit, change what you're doing.", tips: ['Lily Pad Cove: Mud Puppy Frog, walk the dog. Low light has them up shallow.', 'The Hump: Deep Six Crank, stop & go. Schools are up on the rock.', 'Drowned Timber: Slab Tube 1/16, shake.'] }),
+  title: () => ({ best }), water: () => ({ mode: 'tournament', lake: q.get('lake') || 'pinhook' }), briefing: () => ({ conditions, mode: 'tournament', host: "Don't marry one lure. If they follow and quit, change what you're doing.", tips: ['Lily Pad Cove: Mud Puppy Frog, walk the dog. Low light has them up shallow.', 'The Hump: Deep Six Crank, stop & go. Schools are up on the rock.', 'Drowned Timber: Slab Tube 1/16, shake.'] }),
   tackle: () => ({ loadout, active }), catch: () => ({ fish: { species: 'largemouth', len: 23.3, weight: 7.97 }, isRecord: true, isKeeper: true, canKeep: true, livewell: lw }), cull: () => ({ fish: { species: 'smallmouth', len: 18, weight: 3.6 }, isKeeper: true, canKeep: true, livewell: [...lw, ...lw].slice(0, 5), cull: lw[1] }), pan: () => ({ fish: { species: 'bluegill', len: 8.4, weight: .62 }, isRecord: false, isKeeper: false, canKeep: false, livewell: lw, bonus: 10 }),
   log: () => ({ best }), howto: () => ({}), options: () => ({ settings }), pause: () => ({}), map: () => ({ boat: { x: -40, z: 165, heading: 2.6 }, visited: ['ramp', 'hump', 'rocky'] }),
   weighin: () => ({ bag: [...lw, { species: 'largemouth', len: 21, weight: 5.8 }, { species: 'largemouth', len: 13, weight: 1.4 }], total: 14.64, big: 5.8, standings: [['Skeeter Vance', 16.2, 5.1], ['YOU', 14.64, 5.8, 1], ['Wanda Finch', 13.9, 4.4], ['Big Otis Crane', 11.08, 3.9], ['Tammy Jo Birch', 10.4, 3.2], ['Lonnie Mudge', 8.8, 2.9], ['Dub Tolliver', 6.1, 2.2], ['Earl Ray Pickens', 3.4, 1.9]].map(([name, total, big, you]) => ({ name, total, big, you: !!you })) }),
 };
 const show = (s) => ui.show({ cull: 'catch', pan: 'catch' }[s] || s, DATA[s]());
-let back = null; for (const n of ['start', 'open', 'launch', 'loadout', 'close', 'keep', 'release', 'settings', 'resume', 'headin', 'quit', 'fasttravel', 'done', 'rig']) ui.on(n, (d) => { window.log.push([n, d]); if (n === 'open') { back = ui.screen; show(d.screen); } if (n === 'close') back ? show(back) : ui.hide(); if (n === 'loadout') ({ loadout, active } = d); if (n === 'settings') settings = d.settings; if (n === 'start') show('briefing'); if (['launch', 'resume', 'done', 'keep', 'release'].includes(n)) ui.hide(); if (n === 'rig') active = d.index; });
+let back = null; for (const n of ['start', 'water', 'open', 'launch', 'loadout', 'close', 'keep', 'release', 'settings', 'resume', 'headin', 'quit', 'fasttravel', 'done', 'rig']) ui.on(n, (d) => { window.log.push([n, d]); if (n === 'open') { back = ui.screen; show(d.screen); } if (n === 'close') back ? show(back) : ui.hide(); if (n === 'loadout') ({ loadout, active } = d); if (n === 'settings') settings = d.settings; if (n === 'start') show('briefing'); if (n === 'water') show('water'); if (['launch', 'resume', 'done', 'keep', 'release'].includes(n)) ui.hide(); if (n === 'rig') active = d.index; });
 if (q.get('s')) show(q.get('s'));
 const H = q.get('h') || 'drive', fish = !['drive'].includes(H), ph = { drive: 'idle', hot: 'working', jump: 'fight' }[H] || H; let t = 0;
 document.getElementById('s').hidden = document.getElementById('c').hidden = !touch || !!q.get('s');

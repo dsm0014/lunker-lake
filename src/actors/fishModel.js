@@ -27,7 +27,8 @@ function finRays(sp, prof) {
   const t = sp.tail, rays = [], n = 15, end = prof(0.84);
   for (let i = 0; i < n; i++) {
     const q = -1 + (2 * i) / (n - 1), a = Math.abs(q), y = q > 0 ? end[0] : -end[1];
-    rays.push({ b: [0.83, q * y * 0.94], t: [1 - t.fork * (1 - a ** 1.6) - 0.03 * Math.max(0, (a - 0.72) / 0.28) ** 2, q * t.span * (1.06 - 0.06 * a * a)], H: 0.17 });
+    const k = t.skew ? (q > 0 ? 1 + t.skew * 0.25 * q : 1 - t.skew * 0.3 * a) : 1, back = t.skew && q < 0 ? t.skew * 0.12 * a : 0; // sharks and sturgeon: long upper lobe
+    rays.push({ b: [0.83, q * y * 0.94], t: [1 - t.fork * (1 - a ** 1.6) - 0.03 * Math.max(0, (a - 0.72) / 0.28) ** 2 - back, q * t.span * (1.06 - 0.06 * a * a) * k], H: 0.17 });
   }
   out.push({ up: 0, tail: true, rays });
   return out;
@@ -95,6 +96,14 @@ function build(id) {
       for (let k = 0; k <= 3; k++) { const t = k / 3, d = len * t, out = kind === 'pec' ? 0.42 : 0.22, by = q * f.len * 0.09;
         row.push(g.v(side * (x0 + d * out), y0 + by + Math.sin(ang) * d, Z(f.s) - Math.cos(ang) * d * 0.92, ...uvCell(kind, t, (q + 1) / 2), { aFin: [d, 0, side * (kind === 'pec' ? 1 : 0.35), i * 0.12] })); }
       if (prev) g.band(prev, row); prev = row; } }
+  // ---- whiskers: thin ribbons, crossed so they read from any side
+  for (const [s, y, len, droop] of sp.barbels || []) for (const side of [-1, 1]) for (const flat of [0, 1]) { let prev = null; const x0 = hw(s, clamp(y, prof(s)[1] + 0.004, prof(s)[0] - 0.004)) * 0.96, uv = uvFish(0.3, prof(0.3)[0] * 0.9);
+    for (let k = 0; k <= 5; k++) { const t = k / 5, w = 0.0042 * (1 - t * 0.8), x = side * (x0 + len * 0.5 * Math.sin(t * 1.5)), yy = y - droop * len * t * (0.6 + 0.4 * t), z = Z(s) - len * 0.8 * t * t + len * 0.12 * t, e = { aFin: [len * t, 0, side, k * 0.08] };
+      const row = [g.v(x - (flat ? w : 0), yy - (flat ? 0 : w), z, ...uv, e), g.v(x + (flat ? w : 0), yy + (flat ? 0 : w), z, ...uv, e)]; if (prev) g.band(prev, row); prev = row; } }
+  // ---- scutes: a ridge of bony points down the back and flanks
+  if (sp.scutes) for (let i = 0; i < 13; i++) { const s = 0.25 + i * 0.034, [t, b] = prof(s), up = 0.015 * (1 - i * 0.03);
+    { const a = g.v(0, t - 0.003, Z(s - 0.014), ...uvFish(s, t * 0.5)), c = g.v(0, t - 0.003, Z(s + 0.016), ...uvFish(s, t * 0.5)), p = g.v(0, t + up, Z(s + 0.008), ...uvFish(s, b * 0.6)), l = g.v(0.009, t - 0.004, Z(s), ...uvFish(s, 0)), r = g.v(-0.009, t - 0.004, Z(s), ...uvFish(s, 0)); g.tri(a, l, p); g.tri(l, c, p); g.tri(a, p, r); g.tri(r, p, c); }
+    for (const side of [-1, 1]) { const y = 0.006, x = side * hw(s, y), a = g.v(x, y, Z(s - 0.013), ...uvFish(s, b * 0.6)), c = g.v(x, y, Z(s + 0.013), ...uvFish(s, b * 0.6)), u = g.v(x * 0.98, y + 0.01, Z(s), ...uvFish(s, 0)), d = g.v(x * 0.98, y - 0.01, Z(s), ...uvFish(s, 0)), p = g.v(x + side * 0.006, y, Z(s + 0.006), ...uvFish(s, b * 0.8)); g.tri(a, u, p); g.tri(u, c, p); g.tri(c, d, p); g.tri(d, a, p); } }
   const geometry = g.build(); geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 0.68);
   const master = new THREE.MeshPhongMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.3, specular: id === 'whitebass' ? 0x5c666c : 0x30362c, shininess: 30, flatShading: true, side: THREE.DoubleSide });
   return { geometry, master, sp, typical: SPECIES_BY_ID[id].typical, hinge: new THREE.Vector2(H[1], Z(H[0])), tip: sp.mouth.tip };

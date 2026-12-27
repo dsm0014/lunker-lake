@@ -1,6 +1,6 @@
 // Lure motion: ballistic cast, then a line-pulled body underwater. Units ft, s. No allocations per step.
 import { clamp } from '../core/rng.js';
-import { groundY, shoreDist, STRUCTURES } from './lake.js';
+import { groundY, shoreDist, perLake } from './lake.js';
 import { LURE, ROD, rodMatch } from './tackle.js';
 
 export const TIP_H = 7;
@@ -10,20 +10,22 @@ export const turnTo = (a, b, max) => wrapPi(a + clamp(wrapPi(b - a), -max, max))
 export { wrapPi };
 
 // ---- cover lookup (24 ft hash grid over the static structures) ----
-const CELL = 24, grid = new Map(), NONE = [];
+const CELL = 24, NONE = [];
 const key = (i, j) => (i + 512) * 1024 + (j + 512);
-for (const s of STRUCTURES) {
-  for (let i = Math.floor((s.x - s.r) / CELL); i <= Math.floor((s.x + s.r) / CELL); i++)
+const grid = perLake(({ STRUCTURES }) => {
+  const m = new Map();
+  for (const s of STRUCTURES) for (let i = Math.floor((s.x - s.r) / CELL); i <= Math.floor((s.x + s.r) / CELL); i++)
     for (let j = Math.floor((s.z - s.r) / CELL); j <= Math.floor((s.z + s.r) / CELL); j++) {
-      const k = key(i, j); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(s);
+      const k = key(i, j); if (!m.has(k)) m.set(k, []); m.get(k).push(s);
     }
-}
+  return m;
+});
 const FULL_COLUMN = { pads: 1, dock: 1 };
 // how readily each kind of cover gets bumped, and how much of its radius is solid
 const TICK = { stump: 1.3, laydown: 1.1, rock: 0.9, timber: 0.9, brush: 1, dock: 0.55, grass: 0.35, pads: 0.25, bed: 0 };
 /** Structure whose volume contains the point, or null. */
 export function coverAt(x, y, z, ground) {
-  const c = grid.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) || NONE;
+  const c = grid().get(key(Math.floor(x / CELL), Math.floor(z / CELL))) || NONE;
   let best = null, bd = 0.85;
   for (let i = 0; i < c.length; i++) {
     const s = c[i], d = Math.hypot(s.x - x, s.z - z) / s.r;

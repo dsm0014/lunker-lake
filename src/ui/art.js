@@ -48,6 +48,13 @@ const FISH = {
   redear: { deep: 0.49, c: ['#4a5a2a', '#7c8a3c', '#bcb45c', '#f6e48c', '#465022', '#7c8440'], mark: (t, v, x, y) => t > 0.3 && v < 0.6 && hash(x >> 1, y >> 1) > 0.78, jaw: 0.08, ear: '#f03a28' },
   blackcrappie: { deep: 0.43, c: ['#24344a', '#5c7488', '#c2d2d4', '#f6faf4', '#121c2c', '#4c6074'], mark: (t, v, x, y) => t > 0.2 && v < 0.75 && hash(x >> 1, (y >> 1) + 7) > 0.56, jaw: 0.14, sail: 1 },
   whitecrappie: { deep: 0.4, c: ['#4e6058', '#8ea494', '#dce6d6', '#ffffff', '#3a4c48', '#7c9084'], mark: (t, v, x, y) => t > 0.24 && v < 0.35 && Math.sin(t * 52) > 0.35 && hash(x, y >> 1) > 0.2, jaw: 0.14, sail: 1 },
+  muskellunge: { deep: 0.17, c: ['#3c4a2c', '#71804a', '#b4b57c', '#f4f0dc', '#4a3a1e', '#a2643a'], mark: (t, v, x) => t > 0.26 && v < 0.6 && x % 4 === 0, jaw: 0.16, back: 1 },
+  northernpike: { deep: 0.18, c: ['#233a1c', '#3f6428', '#64883a', '#f4f0d0', '#e4e08c', '#b06a34'], mark: (t, v, x, y) => t > 0.26 && Math.abs(v) < 0.7 && y % 3 === 0 && (x + (y % 2) * 3) % 6 < 3, jaw: 0.16, back: 1 },
+  walleye: { deep: 0.22, c: ['#3a3c1c', '#6e6628', '#c4a440', '#fffbe8', '#443e18', '#a08c48'], mark: (t, v, x, y) => t > 0.24 && v < 0 && (Math.sin(t * 62) > 0.6 || hash(x, y) > 0.86), jaw: 0.16 },
+  channelcat: { deep: 0.24, c: ['#2c3844', '#566874', '#93a0a0', '#f4f2e8', '#1e262e', '#5e6a72'], mark: (t, v, x, y) => t > 0.24 && v < 0.4 && hash(x >> 1, y >> 1) > 0.88, jaw: 0.1, whisk: 1 },
+  sturgeon: { deep: 0.17, c: ['#3a3a34', '#5c5a4c', '#8a8468', '#f0e8d0', '#d8ceaa', '#6a6656'], mark: (t, v, x) => t > 0.22 && (Math.abs(v + 0.05) < 0.14 || v < -0.8) && x % 4 < 2, jaw: 0.07, whisk: 1, back: 1 },
+  yellowperch: { deep: 0.28, c: ['#38481c', '#8c8a2c', '#e8c040', '#fff6d8', '#2c3a16', '#e08a28'], mark: (t, v) => t > 0.26 && v < 0.45 && Math.sin(t * 68) > 0.35, jaw: 0.13 },
+  rockbass: { deep: 0.4, c: ['#3a3a1c', '#6a6630', '#a89850', '#f0e8bc', '#2c2410', '#86783c'], mark: (t, v, x, y) => t > 0.26 && v < 0.75 && y % 3 === 0 && x % 3 === 0, jaw: 0.15 },
 };
 const TOP = [[0, 0.16], [0.1, 0.52], [0.24, 0.82], [0.42, 1], [0.62, 0.82], [0.8, 0.42], [0.92, 0.27], [1, 0.3]];
 const BOT = [[0, 0.24], [0.08, 0.54], [0.24, 0.82], [0.44, 1], [0.62, 0.86], [0.78, 0.44], [0.92, 0.26], [1, 0.3]];
@@ -60,13 +67,14 @@ export function drawFish(id, W = 72, { sil, bend = 0, open = 0, deep } = {}) {
   const s = f.sail ? 1.25 : 1, dk = sil || f.c[4];
   // fins behind the body
   if (f.sail || f.deep > 0.4) fin([[0.32, -0.8], [0.4, -1.42 * s], [0.6, -1.45 * s], [0.8, -1.05 * s], [0.84, -0.3]], c[5]);
+  else if (f.back) fin([[0.66, -0.7], [0.72, -1.7], [0.84, -1.4], [0.88, -0.3]], c[5]);
   else { fin([[0.36, -0.9], [0.42, -1.45], [0.54, -1.32], [0.6, -0.7]], c[5]); fin([[0.58, -0.7], [0.64, -1.42], [0.76, -1.2], [0.82, -0.3]], c[5]); }
-  fin(f.sail ? [[0.5, 0.8], [0.6, 1.5], [0.78, 1.25], [0.84, 0.3]] : [[0.62, 0.7], [0.7, 1.4], [0.8, 1.05], [0.83, 0.3]], c[5]);
+  fin(f.sail ? [[0.5, 0.8], [0.6, 1.5], [0.78, 1.25], [0.84, 0.3]] : f.back ? [[0.7, 0.7], [0.76, 1.6], [0.86, 1.2], [0.89, 0.3]] : [[0.62, 0.7], [0.7, 1.4], [0.8, 1.05], [0.83, 0.3]], c[5]);
   fin([[0.36, 0.85], [0.42, 1.42], [0.5, 1.2], [0.5, 0.85]], c[5]);
   const tx = x0 + L, ty = cy + by(tx), tw = W * 0.19, th = W * 0.15;
   p.poly([[tx - 3 * k, ty - hh * 0.28], [tx + tw * 0.5, ty - th * 0.85], [tx + tw, ty - th], [tx + tw * 0.68, ty], [tx + tw, ty + th], [tx + tw * 0.5, ty + th * 0.85], [tx - 3 * k, ty + hh * 0.28]], c[5]);
   if (!sil) for (let i = -2; i <= 2; i++) p.line(tx + 1, ty + i * hh * 0.1, tx + tw * 0.75, ty + i * th * 0.32, dk);
-  if (!sil) for (let t = 0.4; t < 0.8; t += 0.055) { const a = P(t, -1), top = f.deep > 0.4 ? 1.36 * s : 1.3; p.line(a[0], a[1], a[0] + 1.5 * k, cy + by(a[0]) - top * hh * (t > 0.7 ? 0.85 : 1), dk); }
+  if (!sil && !f.back) for (let t = 0.4; t < 0.8; t += 0.055) { const a = P(t, -1), top = f.deep > 0.4 ? 1.36 * s : 1.3; p.line(a[0], a[1], a[0] + 1.5 * k, cy + by(a[0]) - top * hh * (t > 0.7 ? 0.85 : 1), dk); }
   // body
   for (let x = Math.floor(x0); x < x0 + L; x++) {
     const t = (x - x0) / L, up = lerpKeys(TOP, t) * hh, dn = lerpKeys(BOT, t) * hh, o = cy + by(x);
@@ -78,6 +86,7 @@ export function drawFish(id, W = 72, { sil, bend = 0, open = 0, deep } = {}) {
       g.fillStyle = q; g.fillRect(x, y, 1, 1);
     }
   }
+  if (f.whisk) for (const [a, b, q] of [[0.05, 0.3, 0.17], [0.03, 0.5, 0.1]]) { const m = P(a, b); p.line(m[0], m[1], m[0] + q * L * 0.5, m[1] + q * L * 0.42, sil || c[0]); }
   if (sil) return p.c;
   // head: gill plate, jaw, eye, pectoral
   const gx = x0 + L * 0.27;

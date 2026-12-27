@@ -1,7 +1,7 @@
 // The whole game under the water. Pure JS: no THREE, no DOM. See docs/ARCHITECTURE.md for the contract.
 import { makeRng, clamp } from '../core/rng.js';
 import { LURE, LURES, ROD } from './tackle.js';
-import { SPOTS } from './lake.js';
+import { LAKE, SPOTS } from './lake.js';
 import { createLureState, startCast, stepFlight, stepLure, pinLure } from './lurePhysics.js';
 import { createTechnique } from './technique.js';
 import { createPopulation, createFishAI } from './fishAI.js';
@@ -145,7 +145,7 @@ export function createSim({ conditions, seed = 1 }) {
 // ---- Hank's advice ----
 // [lure, technique, why, when(conditions) -> weight]
 const low = (c) => 1.6 - 1.4 * c.light, bright = (c) => 0.7 + 0.6 * c.light, windy = (c) => 0.75 + Math.min(12, c.wind) / 24, late = (c) => (c.hour > 9 ? 1.2 : 0.9);
-const TIPS = {
+const TIPS = { pinhook: {
   pads: [['frog', 'walk', 'Weedless. Walk it over the pads and stop it in the holes.', () => 1.15], ['popper', 'pop', 'Low sun and flat water. Snap it once and let the rings die.', low], ['worm', 'drag', 'Sun drives them under the pads. Crawl it through the holes.', late]],
   dock: [['beetle', 'slow', 'Bream stack in the shade. Easy, steady reel past the posts.', () => 1.05], ['jig', 'hop', 'Big ones sit on the posts. Hop it through the shade.', bright], ['popper', 'pop', 'Early they come up beside the dock. Pop it and wait.', low], ['cricket', 'dead', 'Can not miss. Set the float and sit on your hands.', () => 0.95]],
   stumps: [['squarebill', 'stopgo', 'Bang it off a stump, then stop it cold.', () => 1.2], ['spinner', 'slow', 'Wind on the wood. Slow roll it past every stump.', windy], ['worm', 'drag', 'High sun. Crawl it over the roots.', late]],
@@ -154,9 +154,17 @@ const TIPS = {
   grass: [['lipless', 'rip', 'Burn it over the grass. When it loads up, rip it free.', () => 1.2], ['spinner', 'slow', 'Wind on the grass edge. Slow roll it.', windy], ['frog', 'walk', 'Dim light over the mat. Walk it slow.', low]],
   laydown: [['worm', 'drag', 'Put it in the limbs and crawl it out.', () => 1.15], ['cricket', 'dead', 'Bluegill beds on the south side. Leave it sit.', () => 1], ['spinner', 'slow', 'Roll it past the trunk. Bump it if you can.', windy], ['popper', 'pop', 'Early, land it by the limbs and wait.', low]],
   open: [['lipless', 'fast', 'White bass chase shad out here. Burn it.', () => 1.1], ['deepcrank', 'stopgo', 'Get it down on the channel edge, then pause.', () => 1], ['walker', 'walk', 'If they are up on shad, walk the dog over them.', low]],
-};
+}, stclair: {
+  dock: [['beetle', 'slow', 'Perch and rock bass in the shade. Easy reel past the posts.', () => 1.1], ['minnow', 'dead', 'Float it beside the wall. Perch come in schools.', () => 1.05], ['jig', 'hop', 'Smallmouth sit where the seawall meets the rock.', bright]],
+  grass: [['spinner', 'slow', 'Blades over the weed tops. Pike can not stand it.', windy], ['lipless', 'rip', 'Let it load up in the cabbage, then rip it clean.', () => 1.1], ['swimbait', 'slow', 'Few bites. One of them is the fish of your life.', () => 0.98], ['jerkbait', 'twitch', 'Cold water, long pause. Then wait a little more.', (c) => (c.clarity === 'dark' ? 0.6 : 0.95)]],
+  pads: [['frog', 'walk', 'Walk it over the pads. Pike blow holes in them.', () => 1.15], ['spinner', 'slow', 'Roll it down the edge and do not stop when it follows.', windy], ['popper', 'pop', 'Low sun and flat water. Pop it and count to five.', low]],
+  timber: [['minnow', 'dead', 'Set the float deep and sit on your hands. Cats smell it.', () => 1.2], ['worm', 'drag', 'Crawl it through the mud so slow it hurts.', () => 1.1], ['dropshot', 'dead', 'Weight on bottom, bait off it. Now leave it be.', () => 0.9]],
+  rock: [['jig', 'drag', 'Gobies crawl these rocks. Drag it like one.', () => 1.12], ['jerkbait', 'twitch', 'They see a long way here. Twitch, twitch, wait.', (c) => (c.clarity === 'dark' ? 0.6 : 1.05)], ['tube', 'jig', 'Little tube, light rod, right down in the cracks.', () => 0.95], ['deepcrank', 'stopgo', 'Dig bottom, pause when you tick rock.', () => 0.9]],
+  laydown: [['jig', 'hop', 'Hop it down the trunk to the deep end.', () => 1.1], ['tube', 'jig', 'Rock bass stack in the limbs. Shake it over them.', () => 1], ['spinner', 'slow', 'Roll it past the trunk. Bump it if you can.', windy]],
+  open: [['jig', 'hop', 'Walleye hug the drop. Lift it, let it fall, feel it.', () => 1.15], ['deepcrank', 'stopgo', 'Get it down on the ledge, then pause.', () => 1], ['swimbait', 'slow', 'Muskie hang over the channel. Big, slow and steady.', () => 1.05], ['worm', 'drag', 'Dead slow on the bottom. Might be a sturgeon.', late]],
+} };
 /** Up to three {lure, technique, why} suggestions for a named spot in these conditions, best first. */
 export function bestFor(spotId, conditions) {
   const s = SPOTS.find((q) => q.id === spotId); if (!s) return [];
-  return (TIPS[s.cover] || TIPS.open).map(([lure, technique, why, w]) => ({ lure, technique, why, w: w(conditions) })).filter((t) => t.w > 0.72).sort((a, b) => b.w - a.w).slice(0, 3).map(({ lure, technique, why }) => ({ lure, technique, why }));
+  const T = TIPS[LAKE.id]; return (T[s.cover] || T.open).map(([lure, technique, why, w]) => ({ lure, technique, why, w: w(conditions) })).filter((t) => t.w > 0.72).sort((a, b) => b.w - a.w).slice(0, 3).map(({ lure, technique, why }) => ({ lure, technique, why }));
 }

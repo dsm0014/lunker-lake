@@ -25,7 +25,7 @@ No real brands, no real tournament names, no real people.
 
 ### sim/sim.js  -> `createSim({ conditions, seed })`
 ```
-sim.fish           array of all fish on the lake (simulated cheaply when > 150 ft from the lure/boat; ~182 total, from SPECIES[].count)
+sim.fish           array of all fish on the lake (simulated cheaply when > 150 ft from the lure/boat; ~182 total, from LAKE.fish)
 sim.setBoat(x, z)
 sim.cast({ x, z, heading, power /*0..1*/, rig /*{lure,color,rod,leader}*/ })    starts at rod tip height 7 ft
 sim.update(dt, input)
@@ -64,3 +64,14 @@ Pure view. main calls `ui.update(vm)` every frame with a view model; ui emits in
 ```
 { unlock() /*call in a user gesture*/, music(track: 'title'|'cruise'|'fishing'|'fight'|'weighin'|null), sfx(name, {gain, pan, pitch}), set(param, value) /*'engine' 0..1, 'reel' 0..1, 'drag' 0..1, 'underwater' 0|1, 'tension' 0..1, 'wind' 0..1, 'rain' 0..1*/, volume({music, sfx}), muted }
 ```
+
+## Lakes
+
+`src/sim/lakes.js` is data: one object per lake (shape of the water, spots, cover, fish counts, keeper lengths, weather, tournament field, colors, trees). `src/sim/lake.js` is the engine that turns the current one into `groundY`, `depthAt`, `SPOTS`, `STRUCTURES`, `SPAWN` and so on.
+
+- `setLake(id)` repoints those exports. `main.js` calls it at the top of `buildDay`, before the weather, world and sim are made.
+- They are live bindings, so never copy one into a module-level constant. Wrap per-lake tables in `perLake((lake) => ...)`, which caches one per lake.
+- `getLake(id)` returns another lake without switching to it (the picker draws its charts this way).
+- World code asks for a spot's `cover` or reads `LAKE.look`; it should not name spot ids.
+- To add a lake: add an entry to `LAKE_DEFS`. A new fish also needs an entry in `species.js`, `actors/fishSpecs.js`, and the pixel art in `ui/art.js`.
+- `?dev&lake=stclair` boots straight onto a lake; the pages in `tools/` take `?lake=` too.

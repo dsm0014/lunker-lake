@@ -1,6 +1,6 @@
 # Lunker Lake
 
-A bass fishing game in three.js, made in the spirit of the 16-bit cartridges of 1995. One Alabama reservoir, eight species, sixteen lures, and a fish that will follow your bait to the boat and then turn around because you got lazy.
+A bass fishing game in three.js, made in the spirit of the 16-bit cartridges of 1995. Two lakes, fifteen species, sixteen lures, and a fish that will follow your bait to the boat and then turn around because you got lazy.
 
 The scene renders at about 270 lines and is dithered down to the Genesis' actual 9-bit color cube (512 colors), then scaled up with hard pixels. Turn that off under Options if you want it smooth.
 
@@ -20,7 +20,14 @@ npm test         # simulation tests
 
 It is plain ES modules with three.js vendored, so any static host works, including GitHub Pages.
 
-**Tournament**: 6 AM to 3 PM, best five bass over 12 inches, against a field of seven locals. Panfish do not count toward your bag, but frying-size ones buy back time on the clock.
+| | |
+|---|---|
+| ![Holding a muskellunge](docs/img/muskie.png) | ![Picking a lake](docs/img/lakes.png) |
+
+**Lunker Lake**: a warm Alabama reservoir in early summer. Red clay, lily pads, drowned timber. Largemouth, spotted and white bass, crappie and bream.
+**Lake St. Clair**: the real one, between Michigan and Ontario, squeezed down to a morning's boat ride. Late fall, water in the 50s. Muskellunge, northern pike, walleye, channel catfish, lake sturgeon, smallmouth, yellow perch and rock bass, spread over Anchor Bay, the St. Clair Flats, the South Channel, Mitchell's Bay, the Thames, the Belle River reef, Peche Island and the ship channel.
+
+**Tournament**: 6 AM to 3 PM, best five fish, against a field of seven locals. On Lunker Lake that means bass over 12 inches; on St. Clair bass, walleye, pike, catfish and muskie all count, each with its own minimum, and sturgeon always go back. Panfish do not count toward your bag, but frying-size ones buy back time on the clock.
 **Free fishing**: no clock, no limit.
 
 ## Controls

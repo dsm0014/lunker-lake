@@ -2,6 +2,7 @@
 import { clamp, smoothstep, lerp } from '../core/rng.js';
 import { groundY, towardDeep } from './lake.js';
 import { coverAt, pinLure, turnTo } from './lurePhysics.js';
+import { pullOf } from './species.js';
 import { HEAVY, MIN_DEPTH } from './fishAI.js';
 
 const LAND_AT = 7, TIPY = 7;
@@ -9,13 +10,13 @@ const LAND_AT = 7, TIPY = 7;
 export function startFight(f, quality, ctx) {
   const rod = ctx.rod, sp = f.sp, base = quality === 'PERFECT' ? 1 : quality === 'GOOD' ? 0.85 : 0.6;
   f.mood = 'hooked'; f.interest = 1;
-  const heavyHook = ctx.spec.id === 'frog' || ctx.spec.kind === 'bottom' && sp.family === 'bass' ? 1 : 0;
+  const heavyHook = ctx.spec.id === 'frog' || ctx.spec.kind === 'bottom' && sp.family !== 'panfish' ? 1 : 0;
   return {
     fish: f, tension: 0.35, slack: 0, stamina: 1, hook: clamp(base * (heavyHook ? 0.72 + 0.33 * rod.power : 1), 0.3, 1), distance: Math.hypot(f.x - ctx.L.tipX, f.z - ctx.L.tipZ), dir: ctx.rng() < 0.5 ? -1 : 1,
     running: true, jumping: false, zone: [0.32, sp.soft ? 0.66 : 0.84],
     // internals
     t: 0, dirT: 1.2 + ctx.rng(), runT: 0.7 + Math.min(1.3, f.weight * 0.25), jumpPhase: 0, vy: 0, over: 0, slackT: 0, wrap: 0, wrapped: false, turned: 0, stuck: 0, vx: 0, vz: 0, bulldog: ctx.rng() < sp.fight.bulldog * 0.7,
-    size: 0.8 * Math.pow(Math.max(0.12, f.weight), 1.12) * sp.fight.stamina / (0.72 + 0.32 * rod.power), cap: Math.pow(rod.lb, 0.75), jumps: 0, landAt: clamp(0.8 - f.weight * 0.09, 0.3, 0.8),
+    size: 0.8 * Math.pow(Math.max(0.12, pullOf(f.weight)), 1.12) * sp.fight.stamina / (0.72 + 0.32 * rod.power), cap: Math.pow(rod.lb, 0.75), jumps: 0, landAt: clamp(0.8 - f.weight * 0.09, 0.3, 0.8),
   };
 }
 
@@ -41,7 +42,7 @@ export function stepFight(F, dt, input, ctx) {
   F.turned += (opp - F.turned) * Math.min(1, 2.2 * dt); if (F.turned > 0.75 && F.running) F.runT -= dt * 1.2 * rod.power;
 
   // ---- tension ----
-  const pullLb = (0.12 + f.weight * 1.25) * fs.run * pow, load0 = pullLb / F.cap, load = load0 / (load0 + 0.75); // 0..1, how outgunned the rod is
+  const pullLb = (0.12 + pullOf(f.weight) * 1.25) * fs.run * pow, load0 = pullLb / F.cap, load = load0 / (load0 + 0.75); // 0..1, how outgunned the rod is
   let T = load * (F.running ? 1 : 0.5) + reel * (0.27 + 0.3 * load + burn * (0.1 + 0.3 * load)) + Math.max(0, rodY) * 0.1 + opp * 0.09 - same * 0.14 - Math.max(0, -rodY) * 0.22 + F.wrap * 0.26;
   if (F.running && reel) T += 0.12 * load * reel;
   if (F.jumpPhase === 2) T = T * 0.6 + (rodY < -0.3 ? -0.1 : 0.12 + reel * 0.25);
@@ -56,7 +57,7 @@ export function stepFight(F, dt, input, ctx) {
   F.hook -= dt * 0.006; // every hook works loose eventually
   if (F.slack > 0.75) F.hook -= dt * 0.3;
   if (tn > F.zone[1] + 0.06) F.hook -= dt * (sp.soft ? 0.42 : 0.05) * (1 + (tn - F.zone[1]) * 2);
-  if (F.jumpPhase === 2 && !bow) F.hook -= dt * (0.06 + 0.22 * reel + 0.3 * burn + 0.12 * Math.max(0, rodY)) * (0.75 + 0.05 * f.weight);
+  if (F.jumpPhase === 2 && !bow) F.hook -= dt * (0.06 + 0.22 * reel + 0.3 * burn + 0.12 * Math.max(0, rodY)) * (0.75 + 0.05 * pullOf(f.weight));
   if (F.wrap > 0.9) F.hook -= dt * 0.13;
   F.hook = clamp(F.hook, 0, 1);
   if (F.hook <= 0) return sp.soft && tn > 0.6 ? 'tore' : 'threw';

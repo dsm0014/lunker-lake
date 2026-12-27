@@ -1,18 +1,19 @@
 import * as THREE from 'three';
-import { groundY, shoreDist, SPOTS, STRUCTURES } from '../sim/lake.js';
+import { LAKE, groundY, shoreDist, SPOTS, STRUCTURES, perLake } from '../sim/lake.js';
 import { smoothstep, clamp } from '../core/rng.js';
 import { Mesher, mixc, mulc } from './util.js';
 
 export const AREA = { x0: -870, x1: 870, z0: -670, z1: 670 };
-const docks = STRUCTURES.filter((s) => s.type === 'dock');
+const docks = perLake(({ STRUCTURES }) => STRUCTURES.filter((s) => s.type === 'dock'));
 const wob = (x, z) => 0.5 + 0.25 * Math.sin(x * 0.031 + 2 * Math.sin(z * 0.017)) + 0.25 * Math.sin(z * 0.037 + x * 0.013 + 1.7);
 
 /** Visual land height: groundY plus an eroded clay cut-bank (land only; the lake bottom is exactly groundY). */
 export function landY(x, z) {
   const g = groundY(x, z); if (g <= 0) return g;
   const h = -shoreDist(x, z); if (h < 1) return g;
-  let clear = 1; for (const d of docks) clear = Math.min(clear, smoothstep(26, 62, Math.hypot(d.x - Math.sin(d.rot) * 26 - x, d.z - Math.cos(d.rot) * 26 - z)));
-  return g + smoothstep(1, 7.5, h) * (1.1 + 4.2 * smoothstep(0.42, 0.85, wob(x, z))) * clear + smoothstep(40, 170, h) * 9 * wob(z * 0.6, x * 0.6);
+  let clear = 1; for (const d of docks()) clear = Math.min(clear, smoothstep(26, 62, Math.hypot(d.x - Math.sin(d.rot) * 26 - x, d.z - Math.cos(d.rot) * 26 - z)));
+  clear *= 1 - clamp(LAKE.marsh(x, z), 0, 1); // no cut-banks in a marsh
+  return g + smoothstep(1, 7.5, h) * (1.1 + 4.2 * smoothstep(0.42, 0.85, wob(x, z))) * clear + smoothstep(40, 170, h) * 9 * wob(z * 0.6, x * 0.6) * (1 - clamp(LAKE.marsh(x, z), 0, 1));
 }
 
 /** RGBA16F over AREA: groundY, shoreDist, treetop height, cover shade. */
@@ -30,21 +31,25 @@ export function bakeLake(trees) {
   return { texture: t, box: new THREE.Vector4(AREA.x0, AREA.z0, 1 / (AREA.x1 - AREA.x0), 1 / (AREA.z1 - AREA.z0)) };
 }
 
-const near = (id, x, z) => { const s = SPOTS.find((q) => q.id === id); return 1 - smoothstep(0.75, 1.35, Math.hypot(x - s.x, z - s.z) / s.r); };
+/** 0..1: how much this point belongs to a spot with one of these kinds of cover */
+const near = (covers, x, z) => { let k = 0; for (const s of SPOTS) if (covers.includes(s.cover)) k = Math.max(k, 1 - smoothstep(0.75, 1.35, Math.hypot(x - s.x, z - s.z) / s.r)); return k; };
+const ROCK = ['rock'], GRASS = ['grass'], MUCK = ['pads', 'stumps', 'timber'];
 function shade(x, y, z, slope, r) {
+  const { bed, bank, turf } = LAKE.look;
   const d = shoreDist(x, z), n = wob(x * 1.7 + 31, z * 1.7);
   if (d > 0 || y < 0) {
-    let c = mixc('#d08a58', '#d6b478', smoothstep(1, 12, d));
-    c = mixc(c, '#a89a6a', smoothstep(9, 20, -y)); c = mixc(c, '#7c7a5c', smoothstep(22, 34, -y));
-    c = mixc(c, '#a3a08e', 0.8 * Math.max(near('rocky', x, z), near('hump', x, z))); c = mixc(c, '#8f9a54', 0.7 * near('grass', x, z)); c = mixc(c, '#8c7a50', 0.6 * Math.max(near('lilypad', x, z), near('stumps', x, z), near('timber', x, z)));
+    let c = mixc(bed[0], bed[1], smoothstep(1, 12, d));
+    c = mixc(c, bed[2], smoothstep(9, 20, -y)); c = mixc(c, bed[3], smoothstep(22, 34, -y));
+    c = mixc(c, '#a3a08e', 0.8 * near(ROCK, x, z)); c = mixc(c, '#8f9a54', 0.7 * near(GRASS, x, z)); c = mixc(c, '#8c7a50', 0.6 * near(MUCK, x, z));
     return mulc(c, 0.86 + 0.28 * r());
   }
   const h = -d + (n - 0.5) * 9;
-  let c = mixc('#a8452a', '#d2643a', r() * 0.8);
-  if (n > 0.72) c = mixc(c, '#e6c482', 0.8); // sandy pockets
-  if (h > 7.5 && slope > 0.86) c = mixc('#6f9c36', '#8fb040', r());
-  if (h > 24) c = mixc('#5a8434', '#a8783c', clamp((h - 24) / 26 + (r() - 0.5) * 0.5, 0, 1));
-  if (h > 55) c = mixc('#9a6434', '#6c7434', r() * 0.8);
+  let c = mixc(bank[0], bank[1], r() * 0.8);
+  if (n > 0.72) c = mixc(c, bank[2], 0.8); // sandy pockets
+  if (h > 7.5 && slope > 0.86) c = mixc(turf[0], turf[1], r());
+  if (h > 24) c = mixc(turf[2], turf[3], clamp((h - 24) / 26 + (r() - 0.5) * 0.5, 0, 1));
+  if (h > 55) c = mixc(turf[4], turf[5], r() * 0.8);
+  if (h > 2) { const m = LAKE.marsh(x, z); if (m > 0) c = mixc(c, mixc('#a89448', '#c4a858', r()), Math.min(1, m) * 0.9); } // cured marsh grass
   return mulc(c, 0.9 + 0.2 * r());
 }
 
